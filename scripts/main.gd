@@ -1,78 +1,131 @@
-extends Node3D
-## Wires the prototype together: the town, the fog, the player, the memories and the HUD.
-
-const FOG_CLEAR := 0.012
-const FOG_THICK := 0.11
+extends Node2D
+## Wires the game together: the town, the fog, the player, the memories, fights and the HUD.
 
 var fog := FogField.new()
 var book := MemoryBook.new()
-var town := TownBuilder.new()
+var town := TownMap.new()
+var world: Node2D
 var player: Player
-var cam: FollowCamera
+var cam: Camera2D
 var hud: Hud
-var battle: BattleScene
-var battle_ui: BattleUI
-var env: Environment
+var battle: BattleScreen
+var music: Music
+var fog_rect: ColorRect
 var creatures: Array[MemoryCreature] = []
 var meeting: MemoryCreature
 var _fog_now := 0.5
+var _fighting := false
+var _meeting_level := 5
+var _title: TitleScreen
 
-# Capture mode, for screenshots: -- --capture=<file.png> [--frames=N] [--at=x,y,z] [--yaw=rad] [--encounter=id]
+# Capture mode, for screenshots: -- --capture=<file.png> [--frames=N] [--at=x,y] [--remember=ids]
+#   [--encounter=id] [--autobattle=action,grade] [--report] [--fog=level] [--title]
 var _capture_path := ""
 var _capture_frames := 90
 var _report := false
+var _choice_shot := ""
+
+
+static func v3(p: Vector2) -> Vector3:
+	return Vector3(p.x, 0.0, p.y)
 
 
 func _ready() -> void:
 	_setup_input()
-	fog.add(&"pier", TownBuilder.PIER_CENTER, 18.0, 0.45)
-	fog.add(&"shops", TownBuilder.SHOPS_CENTER, 24.0, 0.9)
+	fog.add(&"pier", v3(TownMap.PIER_CENTER), 380.0, 0.45)
+	fog.add(&"shops", v3(TownMap.SHOPS_CENTER), 420.0, 0.9)
 
-	_setup_environment()
-	town.build(self)
+	world = Node2D.new()
+	add_child(world)
+	var dim := CanvasModulate.new()
+	dim.color = Color(0.78, 0.8, 0.88)
+	world.add_child(dim)
+	var over := CanvasLayer.new()
+	over.layer = 3
+	over.follow_viewport_enabled = true
+	add_child(over)
+	town.build(world, over)
 
 	player = Player.new()
-	player.position = TownBuilder.START
-	add_child(player)
-	cam = FollowCamera.new()
-	cam.target = player
-	add_child(cam)
+	player.position = TownMap.START
+	town.props.add_child(player)
+	cam = Camera2D.new()
+	cam.limit_left = 0
+	cam.limit_top = 0
+	cam.limit_right = TownMap.W * TownMap.T
+	cam.limit_bottom = TownMap.H * TownMap.T
+	cam.position_smoothing_enabled = true
+	cam.position_smoothing_speed = 6.0
+	player.add_child(cam)
+	cam.position = Vector2(0, -10)
 
-	for id: StringName in TownBuilder.SPAWNS:
+	for id: StringName in TownMap.SPAWNS:
 		var c := MemoryCreature.new()
-		c.setup(id, TownBuilder.SPAWNS[id])
-		add_child(c)
+		c.setup(id, TownMap.SPAWNS[id])
+		town.props.add_child(c)
+		town.over.add_child(c.glow)
 		creatures.append(c)
 
+	var fog_layer := CanvasLayer.new()
+	fog_layer.layer = 2
+	add_child(fog_layer)
+	var vignette := ColorRect.new()
+	vignette.size = Vector2(640, 360)
+	vignette.material = TownMap._shader("res://shaders/vignette.gdshader")
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fog_layer.add_child(vignette)
+	fog_rect = ColorRect.new()
+	fog_rect.size = Vector2(640, 360)
+	fog_rect.material = TownMap._shader("res://shaders/fog.gdshader")
+	fog_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fog_layer.add_child(fog_rect)
+
+	music = Music.new()
+	add_child(music)
 	hud = Hud.new()
 	add_child(hud)
 	hud.chose.connect(_on_chose)
-	battle_ui = BattleUI.new()
-	add_child(battle_ui)
-	battle = BattleScene.new()
+	battle = BattleScreen.new()
+	battle.music = music
+	battle.book = book
 	add_child(battle)
-	battle.setup(battle_ui, cam, player, book)
-	_refresh_gate()
-	fog.changed.connect(func(_d, _l): _refresh_gate())
+
+	_refresh_gate(false)
+	fog.changed.connect(func(_d, _l): _refresh_gate(true))
 	_parse_capture_args()
+	music.play_town()
+	if _capture_path == "" and not _report or OS.get_cmdline_user_args().has("--title"):
+		_title = TitleScreen.new()
+		add_child(_title)
+		hud.show_status(false)
+		player.frozen = true
+		_title.started.connect(func():
+			_title = null
+			hud.show_status(true)
+			player.frozen = false)
 
 
 func _process(delta: float) -> void:
-	# The fog you're standing in eases toward the local density.
-	var target := fog.density_at(player.global_position)
+	# The fog you're standing in eases toward the local density, and closes in around you.
+	var target := fog.density_at(v3(player.global_position))
 	_fog_now = lerpf(_fog_now, target, 1.0 - exp(-2.0 * delta))
-	env.fog_density = lerpf(FOG_CLEAR, FOG_THICK, _fog_now * _fog_now)
-	var district := "pier" if player.global_position.z > TownBuilder.GATE_Z else "shops"
-	hud.set_status(book.team(), fog.level(StringName(district)), district)
+	var m := fog_rect.material as ShaderMaterial
+	var screen_tl := cam.get_screen_center_position() - Vector2(320, 180)
+	m.set_shader_parameter("density", _fog_now)
+	m.set_shader_parameter("cam_pos", screen_tl)
+	m.set_shader_parameter("focus", player.global_position + Vector2(0, -10) - screen_tl)
+	town.beam.rotation = sin(Time.get_ticks_msec() / 1000.0 * 0.6) * 1.1
+	var south := player.global_position.y > TownMap.GATE_Y
+	hud.set_status(book.team(), fog.level(&"pier" if south else &"shops"), "The Pier" if south else "High Street")
 
-	if meeting == null and not hud.is_open() and not _fighting:
-		player.frozen = false
+	if meeting == null and not hud.is_open() and not _fighting and _title == null:
 		for c in creatures:
-			if c.visible and c.touching(player.global_position):
+			if c.touching(player.global_position):
 				_fight(c)
 				break
 	elif meeting != null and not hud.is_open() and not _fighting:
 		meeting = null
+		player.frozen = false
 
 	if _capture_path != "":
 		_capture_frames -= 1
@@ -82,43 +135,44 @@ func _process(delta: float) -> void:
 			get_tree().quit()
 
 
-var _fighting := false
-
-
 ## Touching a memory starts a fight. Wear it down, and then you choose: keep it, or remember it.
 func _fight(c: MemoryCreature) -> void:
 	meeting = c
 	_fighting = true
 	player.frozen = true
-	player.velocity = Vector3.ZERO
+	player.velocity = Vector2.ZERO
+	player.face_toward(c.global_position)
+	c.wander = false
 	hud.show_status(false)
-	var level := 3 + roundi(fog.density_at(c.global_position) * 6.0)   # thicker fog, stronger memories
+	var level := 3 + roundi(fog.density_at(v3(c.global_position)) * 6.0)   # thicker fog, stronger memories
 	_meeting_level = level
-	var result := await battle.run(c, level)
+	var result := await battle.run(c.id, level)
 	if _report:
-		print("BATTLE %s vs %s Lv%d -> %s" % [book.team(), c.id, level, BattleScene.Result.keys()[result]])
+		print("BATTLE %s vs %s Lv%d -> %s" % [book.team(), c.id, level, BattleScreen.Result.keys()[result]])
 		get_tree().quit()
 		return
 	_fighting = false
 	hud.show_status(true)
 	match result:
-		BattleScene.Result.WON:
-			c.wander = false
-			var to := c.global_position - player.global_position
-			cam.yaw = atan2(-to.x, -to.z) + 0.55
+		BattleScreen.Result.WON:
 			hud.show_encounter(c.data, book.team_full())
-		BattleScene.Result.RAN:
+			if _choice_shot != "":
+				await get_tree().create_timer(0.5).timeout
+				get_viewport().get_texture().get_image().save_png(_choice_shot)
+				print("captured ", _choice_shot)
+				get_tree().quit()
+		BattleScreen.Result.RAN:
 			c.cooldown = 3.0
+			c.wander = true
 			meeting = null
-		BattleScene.Result.LOST:
+			player.frozen = false
+		BattleScreen.Result.LOST:
 			c.cooldown = 3.0
+			c.wander = true
 			meeting = null
-			player.global_position = TownBuilder.START
-			cam.global_position = player.global_position + Vector3.UP * 1.2
-			cam.yaw = 0.0
-
-
-var _meeting_level := 5
+			player.global_position = TownMap.START
+			cam.reset_smoothing()
+			player.frozen = false
 
 
 func _on_chose(kept: bool) -> void:
@@ -126,43 +180,29 @@ func _on_chose(kept: bool) -> void:
 		return
 	if kept:
 		book.keep(meeting.id, fog, _meeting_level)
+		music.play("keep")
 	else:
 		book.remember(meeting.id, fog)
+		music.play("remember")
 	hud.show_result(meeting.data, kept)
 	var c := meeting
-	var t := create_tween()
-	t.tween_property(c, "scale", Vector3.ONE * (0.01 if not kept else 0.4), 0.6)
-	t.tween_callback(func(): c.visible = false)
+	var t := create_tween().set_parallel()
+	if kept:
+		t.tween_property(c, "position", player.position, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.tween_property(c, "scale", Vector2(0.2, 0.2), 0.5)
+	else:
+		t.tween_property(c, "position:y", c.position.y - 24, 1.2)
+		t.tween_property(c, "modulate:a", 0.0, 1.2)
+	t.chain().tween_callback(func(): c.visible = false)
 
 
-func _refresh_gate() -> void:
-	town.set_gate(fog.gate_open(&"shops"), fog.level(&"shops"))
-
-
-func _setup_environment() -> void:
-	env = Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.55, 0.58, 0.6)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.58, 0.62)
-	env.ambient_light_energy = 0.55
-	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_light_color = Color(0.62, 0.65, 0.68)
-	env.fog_density = 0.05
-	env.fog_sky_affect = 1.0
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
-	env.glow_intensity = 0.6
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, -30, 0)
-	sun.light_energy = 0.45
-	sun.light_color = Color(0.85, 0.88, 0.95)
-	sun.shadow_enabled = true
-	add_child(sun)
+func _refresh_gate(animate: bool) -> void:
+	var was_open: bool = town.gate_body.get_meta("open", false)
+	var open := fog.gate_open(&"shops")
+	town.set_gate(open, fog.level(&"shops"))
+	town.gate_body.set_meta("open", open)
+	if animate and open and not was_open:
+		music.play("gate")
 
 
 func _setup_input() -> void:
@@ -170,8 +210,6 @@ func _setup_input() -> void:
 	_bind(&"move_right", [KEY_D, KEY_RIGHT], [JOY_AXIS_LEFT_X, 1])
 	_bind(&"move_forward", [KEY_W, KEY_UP], [JOY_AXIS_LEFT_Y, -1])
 	_bind(&"move_back", [KEY_S, KEY_DOWN], [JOY_AXIS_LEFT_Y, 1])
-	_bind(&"cam_left", [KEY_Q], [JOY_AXIS_RIGHT_X, -1])
-	_bind(&"cam_right", [KEY_E], [JOY_AXIS_RIGHT_X, 1])
 	_bind(&"jump", [KEY_SPACE], [], JOY_BUTTON_A)
 	_bind(&"run", [KEY_SHIFT], [], JOY_BUTTON_X)
 	_bind(&"keep", [KEY_K], [], JOY_BUTTON_LEFT_SHOULDER)
@@ -205,10 +243,7 @@ func _parse_capture_args() -> void:
 			_capture_frames = int(a.trim_prefix("--frames="))
 		elif a.begins_with("--at="):
 			var p := a.trim_prefix("--at=").split(",")
-			player.position = Vector3(float(p[0]), float(p[1]), float(p[2]))
-			cam.global_position = player.position + Vector3.UP * 1.2
-		elif a.begins_with("--yaw="):
-			cam.yaw = float(a.trim_prefix("--yaw="))
+			player.position = Vector2(float(p[0]), float(p[1]))
 		elif a.begins_with("--remember="):
 			for id in a.trim_prefix("--remember=").split(","):
 				book.remember(StringName(id), fog)
@@ -220,16 +255,18 @@ func _parse_capture_args() -> void:
 		elif a.begins_with("--fog="):
 			var lv := float(a.trim_prefix("--fog="))
 			fog.change(&"pier", lv - fog.level(&"pier"))
+		elif a.begins_with("--choiceshot="):
+			_choice_shot = a.trim_prefix("--choiceshot=")
+		elif a.begins_with("--hitshot="):
+			battle.hit_shot = a.trim_prefix("--hitshot=")
 		elif a.begins_with("--autobattle="):
 			var parts := a.trim_prefix("--autobattle=").split(",")   # action,grade
-			battle_ui.auto_pick = int(parts[0])
-			battle_ui.auto_grade = int(parts[1])
+			battle.auto_pick = int(parts[0])
+			battle.auto_grade = clampi(int(parts[1]), 0, 2)
 		elif a.begins_with("--encounter="):
 			var id := StringName(a.trim_prefix("--encounter="))
 			for c in creatures:
 				if c.id == id:
-					player.position = c.position + Vector3(0, 0.6, 0.9)
-					cam.global_position = player.position + Vector3.UP * 1.2
-					c.position.z -= 0.5
-	if _capture_path != "":
-		_fog_now = fog.density_at(player.position)
+					player.position = c.position + Vector2(0, 10)
+	cam.reset_smoothing()
+	_fog_now = fog.density_at(v3(player.position))

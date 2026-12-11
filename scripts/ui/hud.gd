@@ -1,92 +1,150 @@
 class_name Hud
 extends CanvasLayer
-## The team, the fog meter, and the keep-or-remember choice when you meet a memory.
+## Where you are and how thick the fog is, who's with you, and the keep-or-remember choice.
 
 signal chose(kept: bool)
 
-var team_label: Label
-var fog_label: Label
+const INK := Color("2a2230")
+const CREAM := Color("f4eedf")
+
+var status: Panel
+var place_label: Label
+var fog_fill: ColorRect
+var team_row: HBoxContainer
 var hint: Label
-var panel: PanelContainer
+var panel: Panel
+var portrait: TextureRect
 var title: Label
 var body: Label
 var choice_row: HBoxContainer
+var keep_card: Panel
+var continue_label: Label
 var _open := false
 var _showing_result := false
 var _team_full := false
+var _team_cache: Array[StringName] = []
+
+
+static func box_style() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = CREAM
+	s.border_color = INK
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(3)
+	s.anti_aliasing = false
+	s.shadow_color = Color(0.09, 0.07, 0.14, 0.45)
+	s.shadow_size = 0
+	s.shadow_offset = Vector2(0, 3)
+	return s
 
 
 func _ready() -> void:
-	team_label = _label(22, Vector2(24, 18), HORIZONTAL_ALIGNMENT_LEFT)
-	fog_label = _label(22, Vector2(24, 48), HORIZONTAL_ALIGNMENT_LEFT)
-	hint = _label(18, Vector2(0, 0), HORIZONTAL_ALIGNMENT_CENTER)
-	hint.anchor_left = 0.0
-	hint.anchor_right = 1.0
-	hint.anchor_top = 1.0
-	hint.anchor_bottom = 1.0
-	hint.offset_top = -40
-	hint.offset_bottom = -12
-	hint.text = "WASD move   SHIFT run   SPACE jump (keep running and jump again to go higher)   Q/E or drag: camera   Touch a memory to face it"
+	layer = 10
+	status = _panel(Vector2(8, 8), Vector2(150, 50))
+	place_label = _label(status, Vector2(8, 4), 11)
+	var fog_tag := _label(status, Vector2(8, 20), 8)
+	fog_tag.text = "FOG"
+	fog_tag.add_theme_color_override("font_color", Color("7a7484"))
+	var back := ColorRect.new()
+	back.position = Vector2(32, 24)
+	back.size = Vector2(108, 6)
+	back.color = INK
+	status.add_child(back)
+	fog_fill = ColorRect.new()
+	fog_fill.position = Vector2(1, 1)
+	fog_fill.size = Vector2(106, 4)
+	fog_fill.color = Color("aab4c0")
+	back.add_child(fog_fill)
+	team_row = HBoxContainer.new()
+	team_row.position = Vector2(6, 31)
+	team_row.add_theme_constant_override("separation", 2)
+	status.add_child(team_row)
 
-	panel = PanelContainer.new()
-	panel.anchor_left = 0.5
-	panel.anchor_right = 0.5
-	panel.anchor_top = 1.0
-	panel.anchor_bottom = 1.0
-	panel.offset_left = -440
-	panel.offset_right = 440
-	panel.offset_top = -260
-	panel.offset_bottom = -60
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.06, 0.08, 0.88)
-	style.border_color = Color(0.85, 0.85, 0.8, 0.6)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(22)
-	panel.add_theme_stylebox_override("panel", style)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
-	panel.add_child(box)
-	title = Label.new()
-	title.add_theme_font_size_override("font_size", 30)
-	box.add_child(title)
-	body = Label.new()
-	body.add_theme_font_size_override("font_size", 20)
+	hint = Label.new()
+	hint.position = Vector2(0, 344)
+	hint.size = Vector2(640, 14)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 8)
+	hint.add_theme_color_override("font_color", Color(0.95, 0.95, 0.92, 0.85))
+	hint.add_theme_color_override("font_outline_color", INK)
+	hint.add_theme_constant_override("outline_size", 4)
+	hint.text = "WASD / arrows: walk      SHIFT: run      Walk into a memory to face it"
+	add_child(hint)
+
+	panel = _panel(Vector2(80, 214), Vector2(480, 128))
+	panel.add_theme_stylebox_override("panel", box_style())
+	var frame := Panel.new()
+	frame.position = Vector2(10, 10)
+	frame.size = Vector2(60, 60)
+	var fs := box_style()
+	fs.bg_color = Color("ddd6c6")
+	frame.add_theme_stylebox_override("panel", fs)
+	panel.add_child(frame)
+	portrait = TextureRect.new()
+	portrait.position = Vector2(6, 6)
+	portrait.size = Vector2(48, 48)
+	frame.add_child(portrait)
+	title = _label(panel, Vector2(82, 8), 15)
+	body = _label(panel, Vector2(82, 30), 10)
+	body.size = Vector2(388, 40)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.custom_minimum_size.x = 830
-	box.add_child(body)
 	choice_row = HBoxContainer.new()
-	choice_row.add_theme_constant_override("separation", 40)
-	box.add_child(choice_row)
-	choice_row.add_child(_choice("[K]  KEEP IT", "It joins your team.  You forget it.  The fog here thickens.", Color(0.95, 0.75, 0.4)))
-	choice_row.add_child(_choice("[R]  REMEMBER IT", "It fades away.  You get the memory back.  The fog thins.", Color(0.6, 0.85, 1.0)))
+	choice_row.position = Vector2(10, 76)
+	choice_row.add_theme_constant_override("separation", 8)
+	panel.add_child(choice_row)
+	keep_card = _choice("K", "KEEP IT", "It joins you. You forget it. The fog here thickens.", Color("c9832f"))
+	choice_row.add_child(keep_card)
+	choice_row.add_child(_choice("R", "REMEMBER IT", "It fades. The memory comes back. The fog thins.", Color("3f7fb8")))
+	continue_label = _label(panel, Vector2(300, 106), 9)
+	continue_label.size = Vector2(170, 14)
+	continue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	continue_label.text = "SPACE ▶"
 	panel.visible = false
-	add_child(panel)
 
 
 func show_encounter(data: Dictionary, team_full := false) -> void:
 	_open = true
 	_showing_result = false
 	_team_full = team_full
-	title.text = "%s  (%s)" % [data.name, String(data.type).to_upper()]
-	title.add_theme_color_override("font_color", MemoryBook.TYPES[data.type])
+	portrait.texture = CreatureArt.texture(data.id, 48)
+	title.text = data.name
+	title.add_theme_color_override("font_color", MemoryBook.TYPES[data.type].darkened(0.4))
 	body.text = "It has stopped struggling. It looks at you as if it knows you."
 	if team_full:
-		body.text += "  (Your team is full: you can only remember it.)"
+		body.text += " (Your team is full. You can only remember it.)"
+	body.visible_ratio = 1.0
 	choice_row.visible = true
-	choice_row.get_child(0).modulate.a = 0.35 if team_full else 1.0
-	panel.visible = true
+	continue_label.visible = false
+	keep_card.modulate.a = 0.35 if team_full else 1.0
+	_pop_in()
 
 
 func show_result(data: Dictionary, kept: bool) -> void:
 	_showing_result = true
 	choice_row.visible = false
+	continue_label.visible = false
 	if kept:
 		title.text = "%s joined you." % data.name
-		body.text = "Something is missing now. You can't quite say what.\n\n[SPACE] continue"
+		body.text = "Something is missing now. You can't quite say what."
 	else:
 		title.text = "You remember."
-		body.text = "\"%s\"\n\n[SPACE] continue" % data.memory
+		body.text = "\"%s\"" % data.memory
+	body.size.y = 70
+	body.visible_ratio = 0.0
+	var t := create_tween()
+	t.tween_property(body, "visible_ratio", 1.0, body.text.length() * 0.025)
+	t.tween_callback(func(): continue_label.visible = true)
+
+
+func _pop_in() -> void:
+	body.size.y = 40
+	panel.visible = true
+	panel.pivot_offset = panel.size / 2
+	panel.scale = Vector2(0.9, 0.9)
+	panel.modulate.a = 0.0
+	var t := create_tween().set_parallel()
+	t.tween_property(panel, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(panel, "modulate:a", 1.0, 0.12)
 
 
 func close() -> void:
@@ -102,7 +160,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _open:
 		return
 	if _showing_result:
-		if event.is_action_pressed(&"jump") or event.is_action_pressed(&"ui_accept"):
+		if (event.is_action_pressed(&"jump") or event.is_action_pressed(&"ui_accept")) and continue_label.visible:
 			close()
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"keep") and not _team_full:
@@ -114,43 +172,57 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func show_status(on: bool) -> void:
-	team_label.visible = on
-	fog_label.visible = on
+	status.visible = on
 	hint.visible = on
 
 
 func set_status(team: Array[StringName], fog: float, district: String) -> void:
-	var names: PackedStringArray = []
-	for id in team:
-		names.append(MemoryBook.get_data(id).name)
-	team_label.text = "TEAM   " + (", ".join(names) if names.size() > 0 else "-")
-	fog_label.text = "%s   FOG %d%%" % [district.to_upper(), roundi(fog * 100.0)]
+	place_label.text = district
+	fog_fill.size.x = 106.0 * clampf(fog, 0.0, 1.0)
+	if team != _team_cache:
+		_team_cache = team.duplicate()
+		for c in team_row.get_children():
+			c.queue_free()
+		for id in team:
+			var icon := TextureRect.new()
+			icon.texture = CreatureArt.texture(id, 16)
+			team_row.add_child(icon)
 
 
-func _choice(head: String, sub: String, col: Color) -> Control:
-	var v := VBoxContainer.new()
-	var h := Label.new()
+func _choice(key: String, head: String, sub: String, col: Color) -> Panel:
+	var p := Panel.new()
+	p.custom_minimum_size = Vector2(226, 40)
+	var s := box_style()
+	s.bg_color = Color("ebe4d4")
+	s.border_color = col.darkened(0.2)
+	p.add_theme_stylebox_override("panel", s)
+	var k := _label(p, Vector2(6, 4), 12)
+	k.text = "[%s]" % key
+	k.add_theme_color_override("font_color", col.darkened(0.2))
+	var h := _label(p, Vector2(30, 4), 11)
 	h.text = head
-	h.add_theme_font_size_override("font_size", 22)
-	h.add_theme_color_override("font_color", col)
-	v.add_child(h)
-	var s := Label.new()
-	s.text = sub
-	s.add_theme_font_size_override("font_size", 15)
-	s.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
-	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	s.custom_minimum_size.x = 380
-	v.add_child(s)
-	return v
+	h.add_theme_color_override("font_color", col.darkened(0.2))
+	var d := _label(p, Vector2(6, 20), 8)
+	d.text = sub
+	d.size = Vector2(216, 18)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.add_theme_color_override("font_color", Color("5a5464"))
+	return p
 
 
-func _label(size: int, at: Vector2, align: HorizontalAlignment) -> Label:
+func _panel(at: Vector2, size: Vector2) -> Panel:
+	var p := Panel.new()
+	p.position = at
+	p.size = size
+	p.add_theme_stylebox_override("panel", box_style())
+	add_child(p)
+	return p
+
+
+func _label(parent: Control, at: Vector2, size: int) -> Label:
 	var l := Label.new()
 	l.position = at
-	l.horizontal_alignment = align
 	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", Color(0.9, 0.9, 0.88))
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	l.add_theme_constant_override("outline_size", 6)
-	add_child(l)
+	l.add_theme_color_override("font_color", INK)
+	parent.add_child(l)
 	return l
