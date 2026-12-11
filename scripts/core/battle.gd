@@ -19,6 +19,9 @@ const MOVES := {
 	&"hush": { "name": "Hush", "type": &"fear", "power": 55, "beats": 3 },
 	&"blush": { "name": "Blush", "type": &"shame", "power": 55, "beats": 4 },
 	&"beacon": { "name": "Beacon", "type": &"love", "power": 60, "beats": 4 },
+	&"doodle": { "name": "Doodle", "type": &"joy", "power": 55, "beats": 4 },
+	&"wilt": { "name": "Wilt", "type": &"sorrow", "power": 55, "beats": 4 },
+	&"riptide": { "name": "Riptide", "type": &"fear", "power": 70, "beats": 4 },
 }
 
 

@@ -7,13 +7,14 @@ extends RefCounted
 ## in the middle. Each thing is [kind, position in tiles (where it stands), what you see when you look at it].
 ## Wall things (window, photo, clock...) hang on the back wall; "rug" and "bowl" lie flat on the floor.
 
-const WALL_KINDS := [&"window", &"photo", &"clock", &"calendar", &"kites", &"shelf"]
-const FLAT_KINDS := [&"rug", &"bowl"]
+## A look-text starting with "@" changes as you remember (or keep) things: see Story.look.
+const WALL_KINDS := [&"window", &"photo", &"clock", &"calendar", &"kites", &"shelf", &"board"]
+const FLAT_KINDS := [&"rug", &"bowl", &"boot"]
 const KINDS := [
-	&"window", &"photo", &"clock", &"calendar", &"kites", &"shelf",
-	&"rug", &"bowl",
+	&"window", &"photo", &"clock", &"calendar", &"kites", &"shelf", &"board",
+	&"rug", &"bowl", &"boot",
 	&"bed", &"desk", &"chair", &"bookshelf", &"table", &"plant", &"lamp", &"armchair", &"radio",
-	&"counter", &"umbrellas", &"stool",
+	&"counter", &"umbrellas", &"stool", &"sickbed", &"monitor", &"lilies", &"coatchair", &"schooldesk",
 ]
 
 const ROOMS := {
@@ -38,7 +39,7 @@ const ROOMS := {
 		"name": "Next Door", "size": Vector2i(12, 8), "wall": Color("b39a98"), "floor": "dark",
 		"things": [
 			[&"window", Vector2(2.5, 1.6), "The curtains are open. Someone used to watch the street from here."],
-			[&"clock", Vector2(6.0, 1.4), "The clock stopped at 4:12."],
+			[&"clock", Vector2(6.0, 1.4), "The clock stopped at 4:12. In the morning, or at night?"],
 			[&"photo", Vector2(8.2, 1.5), "An old woman and a yellow cat, both squinting into the sun."],
 			[&"armchair", Vector2(3.0, 4.4), "An armchair, worn into the shape of someone who sat here every day."],
 			[&"radio", Vector2(5.0, 3.3), "The radio hisses. Under the static, a song you almost know."],
@@ -72,6 +73,37 @@ const ROOMS := {
 			[&"rug", Vector2(6.0, 6.6), ""],
 		],
 	},
+	&"ward": {
+		"name": "Lull Hospital", "size": Vector2i(12, 8), "wall": Color("b8c8c4"), "floor": "check",
+		"things": [
+			[&"window", Vector2(2.5, 1.6), "The sea, and the rocks under the lighthouse. Someone has drawn the curtain halfway."],
+			[&"calendar", Vector2(5.0, 1.5), "Every day this month has the same word written in it: MUM."],
+			[&"clock", Vector2(9.5, 1.4), "4:12. The clock works. It just says 4:12 every time you look."],
+			[&"coatchair", Vector2(3.2, 4.6), "A yellow raincoat hangs on the chair, still wet. It's exactly like yours."],
+			[&"sickbed", Vector2(6.0, 5.0), "@ward_bed"],
+			[&"monitor", Vector2(8.4, 3.6), "A machine beeps, slow and steady. Each beep, the fog outside shivers."],
+			[&"lilies", Vector2(10.6, 3.6), "@ward_lilies"],
+			[&"boot", Vector2(8.8, 6.6), "One red rain boot, crusted with salt. Where's the other one?"],
+		],
+	},
+	&"classroom": {
+		"name": "Lull School", "size": Vector2i(14, 9), "wall": Color("9fb29a"), "floor": "wood",
+		"things": [
+			[&"window", Vector2(1.9, 1.6), "From here you can see the whole harbour, and the ferry that never comes."],
+			[&"board", Vector2(7.0, 1.6), "@class_board"],
+			[&"clock", Vector2(11.0, 1.4), "Three minutes to the bell. It's been three minutes to the bell for a long time."],
+			[&"photo", Vector2(12.6, 1.5), "The class photo. Two faces are missing: yours, and the one next to yours."],
+			[&"desk", Vector2(7.0, 3.4), "A pile of reports. On top: WREN. DAYDREAMS. ALWAYS LOOKING AT THE SEA."],
+			[&"schooldesk", Vector2(3.5, 5.0), "Your desk. Someone carved W + J into the lid."],
+			[&"schooldesk", Vector2(5.8, 5.0), "Jun's desk. Inside, a paper boat, folded only halfway."],
+			[&"schooldesk", Vector2(8.2, 5.0), ""],
+			[&"schooldesk", Vector2(10.5, 5.0), ""],
+			[&"schooldesk", Vector2(3.5, 7.2), ""],
+			[&"schooldesk", Vector2(10.5, 7.2), ""],
+			[&"bookshelf", Vector2(12.4, 4.2), "A play script: The Lighthouse Keeper. One line is underlined: I'll wait for you."],
+			[&"plant", Vector2(1.0, 8.1), ""],
+		],
+	},
 	&"books": {
 		"name": "Bookshop", "size": Vector2i(14, 9), "wall": Color("9b8a74"), "floor": "wood",
 		"things": [
@@ -96,8 +128,8 @@ const DOORS := {
 	&"shop_c": &"books",
 	&"house_a": "Locked. From inside, a sound like crying... no. It's only the rain.",
 	&"house_b": "Locked. A note on the door says BACK SOON. The paper is yellow with age.",
-	&"house_c": "Locked. Through the keyhole: a room full of fog.",
-	&"school": "The school gates are chained shut. Not yet.",
+	&"hospital": &"ward",
+	&"school": &"classroom",
 }
 
 

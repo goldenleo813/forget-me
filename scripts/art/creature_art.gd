@@ -123,4 +123,43 @@ static func shapes(id: StringName) -> Array:
 				E.ellipse(Vector2(0.5, 0.74), Vector2(0.1, 0.09), Color("ffe9a8"), false), # the lamp in its chest
 				E.ellipse(Vector2(0.5, 0.74), Vector2(0.05, 0.045), Color("fffbe6"), false),
 			] + _eyes(0.56, 0.1, 0.045)
+		&"chalkwing":
+			var chalk := Color("fff3c4")
+			return [
+				E.tri(Vector2(0.3, 0.56), Vector2(0.06, 0.34), Vector2(0.14, 0.62), Color("ffd96a"), true),   # wings like scribbles
+				E.tri(Vector2(0.7, 0.56), Vector2(0.94, 0.34), Vector2(0.86, 0.62), Color("ffd96a"), true),
+				E.ellipse(Vector2(0.5, 0.62), Vector2(0.25, 0.25), chalk),
+				E.rect(Vector2(0.44, 0.22), Vector2(0.12, 0.2), Color("fdfbf0"), true),               # a stick of chalk for a crest
+				E.line(Vector2(0.34, 0.74), Vector2(0.44, 0.7), 0.02, Color("5a7fd6")),               # a little map on its belly
+				E.line(Vector2(0.44, 0.7), Vector2(0.56, 0.76), 0.02, Color("5a7fd6")),
+				E.line(Vector2(0.6, 0.71), Vector2(0.66, 0.77), 0.02, Color("ef5f4f")),
+				E.line(Vector2(0.66, 0.71), Vector2(0.6, 0.77), 0.02, Color("ef5f4f")),
+				E.tri(Vector2(0.46, 0.64), Vector2(0.54, 0.64), Vector2(0.5, 0.69), Color("f0a050")),
+			] + _eyes(0.57, 0.09, 0.045)
+		&"lilybell":
+			var petal := Color("eef2ff")
+			return [
+				E.line(Vector2(0.5, 0.95), Vector2(0.5, 0.62), 0.04, Color("6f9a62")),
+				E.ellipse(Vector2(0.34, 0.86), Vector2(0.12, 0.05), Color("7faa6e")),
+				E.tri(Vector2(0.18, 0.66), Vector2(0.5, 0.24), Vector2(0.4, 0.7), petal, true),     # a lily, hanging its head
+				E.tri(Vector2(0.82, 0.66), Vector2(0.5, 0.24), Vector2(0.6, 0.7), petal, true),
+				E.ellipse(Vector2(0.5, 0.5), Vector2(0.2, 0.22), Color("b9c9f2")),
+				E.line(Vector2(0.44, 0.7), Vector2(0.42, 0.8), 0.015, Color("f0c060")),
+				E.line(Vector2(0.56, 0.7), Vector2(0.58, 0.8), 0.015, Color("f0c060")),
+				E.line(Vector2(0.45, 0.6), Vector2(0.55, 0.6), 0.02, EYE),
+			] + _eyes(0.5, 0.08, 0.04)
+		&"undertow":
+			var deep := Color("1e2f4a")
+			var foam := Color("cfe3ea")
+			var eyes := []
+			for p: Vector2 in [Vector2(0.38, 0.5), Vector2(0.6, 0.46), Vector2(0.5, 0.64), Vector2(0.72, 0.62), Vector2(0.28, 0.66)]:
+				eyes.append(E.ellipse(p, Vector2(0.035, 0.03), Color("e9f6ff"), false))
+				eyes.append(E.ellipse(p + Vector2(0.0, 0.004), Vector2(0.014, 0.022), EYE, false))
+			return [
+				E.ellipse(Vector2(0.5, 0.62), Vector2(0.44, 0.32), deep),                        # a wave that never breaks
+				E.tri(Vector2(0.1, 0.6), Vector2(0.62, 0.12), Vector2(0.74, 0.5), Color("2c4566"), true),
+				E.tri(Vector2(0.62, 0.12), Vector2(0.86, 0.3), Vector2(0.7, 0.36), foam),
+				E.line(Vector2(0.2, 0.84), Vector2(0.8, 0.84), 0.03, foam),
+				E.rect(Vector2(0.74, 0.76), Vector2(0.08, 0.1), Color("d94a3a"), true),          # one red boot, caught
+			] + eyes
 	return [E.ellipse(Vector2(0.5, 0.6), Vector2(0.3, 0.3), Color.GRAY)]

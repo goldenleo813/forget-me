@@ -18,7 +18,11 @@ const SPAWNS := {
 	&"slamjaw": Vector2(19 * T, 25 * T),
 	&"hushmoth": Vector2(26 * T, 15 * T),
 	&"shellshy": Vector2(14.5 * T, 13 * T),
+	&"chalkwing": Vector2(25 * T, 8.5 * T),
+	&"lilybell": Vector2(25.5 * T, 28.5 * T),
+	&"undertow": Vector2(20 * T, 60.2 * T),       # the Shadow: hidden until everything else is settled
 }
+const JUN_AT := Vector2(16.2 * T, 47.6 * T)       ## at the edge of the beach, watching the lighthouse
 
 const STREET := Vector2i(16, 23)     ## cobbled high street, tile columns
 const PATH := Vector2i(18, 21)       ## dirt path in the lower town
@@ -130,12 +134,14 @@ func _place_props() -> void:
 	for ty in [9, 17, 25]:
 		_house(TileArt.house(80, 64, roofs[n % 5], walls[n % 4], true, n), Vector2(10.5 * T, ty * T), ["shop_a", "shop_b", "shop_c"][row])
 		n += 1
-		_house(TileArt.house(80, 64, roofs[n % 5], walls[(n + 1) % 4], n % 2 == 0, n), Vector2(29.5 * T, ty * T + 4), ["house_a", "house_b", "house_c"][row])
+		if row == 2:
+			_house_img(hospital(), Vector2(29.5 * T, ty * T + 4), "hospital", Vector2(90, 44))
+		else:
+			_house(TileArt.house(80, 64, roofs[n % 5], walls[(n + 1) % 4], n % 2 == 0, n), Vector2(29.5 * T, ty * T + 4), ["house_a", "house_b"][row])
 		n += 1
 		row += 1
 	# The old school at the top of the street.
-	_prop(TileArt.house(144, 80, Color("5a4a5a"), Color("cbbfa8"), false, 50), Vector2(20 * T, 5 * T), Vector2(140, 50))
-	doors.append({ "pos": Vector2(20 * T, 5 * T), "key": &"school" })
+	_house_img(TileArt.house(144, 80, Color("5a4a5a"), Color("cbbfa8"), false, 50), Vector2(20 * T, 5 * T), "school", Vector2(140, 50))
 	# Your house, and the neighbours.
 	_house(TileArt.house(80, 64, Color("4a6078"), Color("dccfb6"), false, 21), Vector2(8 * T, 38 * T + 4), "home")
 	_house(TileArt.house(80, 64, Color("7a5a48"), Color("c9c2b0"), false, 22), Vector2(31 * T, 39 * T + 4), "neighbour")
@@ -198,8 +204,24 @@ func _place_props() -> void:
 
 
 func _house(img: Image, at: Vector2, key: String) -> void:
-	_prop(img, at, Vector2(76, 40))
+	_house_img(img, at, key, Vector2(76, 40))
+
+
+func _house_img(img: Image, at: Vector2, key: String, solid: Vector2) -> void:
+	_prop(img, at, solid)
 	doors.append({ "pos": at.round(), "key": StringName(key) })
+
+
+## The little hospital on the high street: white walls, a grey roof, a red cross over the door.
+static func hospital() -> Image:
+	var img := TileArt.house(96, 72, Color("6f7f8c"), Color("ebe8df"), false, 61)
+	var cx := img.get_width() / 2
+	var y := int(72 * 0.56) + 4
+	img.fill_rect(Rect2i(cx - 5, y - 1, 11, 11), Color("2a2230"))
+	img.fill_rect(Rect2i(cx - 4, y, 9, 9), Color("fbfaf4"))
+	img.fill_rect(Rect2i(cx - 1, y + 1, 3, 7), Color("d9483e"))
+	img.fill_rect(Rect2i(cx - 3, y + 3, 7, 3), Color("d9483e"))
+	return img
 
 
 ## The door you're standing at, if you're right in front of one.

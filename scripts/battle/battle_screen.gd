@@ -163,7 +163,7 @@ func run(foe_id: StringName, level: int) -> Result:
 	_foe = Battle.Fighter.new(foe_id, level)
 	_team.clear()
 	for id in book.team():
-		_team.append(Battle.Fighter.new(id, book.levels.get(id, 5)))   # healed for every fight in the prototype
+		_team.append(Battle.Fighter.new(id, book.level_of(id)))   # healed for every fight in the prototype
 	_ally = _team[0]
 	_fade = clampf((level - 5) / 5.0, 0.0, 0.85)   # in thicker fog, the echo's guide fades: trust your ears
 

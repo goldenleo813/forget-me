@@ -29,6 +29,8 @@ func _init() -> void:
 		"test_rooms_fit_their_things",
 		"test_the_game_ends_only_when_every_memory_is_settled",
 		"test_what_you_kept_decides_the_ending",
+		"test_letting_go_of_a_kept_memory_remembers_it",
+		"test_remembering_makes_your_team_stronger",
 	]:
 		call(t)
 	print("%d passed, %d failed" % [passes, failures])
@@ -94,7 +96,7 @@ func test_kept_memories_form_the_team() -> void:
 	book.remember(&"hushmoth", f)
 	book.keep(&"shellshy", f)
 	check(book.team() == [&"paperboat", &"slamjaw", &"shellshy"], "team is the starter plus the kept ones")
-	check(book.count(MemoryBook.Fate.WILD) == 3, "three still wild")
+	check(book.count(MemoryBook.Fate.WILD) == MemoryBook.wild_ids().size() - 3, "the rest still wild")
 
 
 func test_remembering_a_pier_memory_opens_the_shops_gate() -> void:
@@ -238,7 +240,7 @@ func _settle(kept: Array) -> MemoryBook:
 	var fog := FogField.new()
 	fog.add(&"pier", Vector3.ZERO, 100.0, 0.5)
 	fog.add(&"shops", Vector3(500, 0, 0), 100.0, 0.5)
-	for id: StringName in Endings.WILD_IDS:
+	for id in MemoryBook.wild_ids():
 		if kept.has(id):
 			book.keep(id, fog)
 		else:
@@ -248,24 +250,53 @@ func _settle(kept: Array) -> MemoryBook:
 
 func test_the_game_ends_only_when_every_memory_is_settled() -> void:
 	var book := MemoryBook.new()
-	check(not Endings.all_settled(book), "a new game isn't over")
 	var fog := FogField.new()
-	for id: StringName in Endings.WILD_IDS.slice(0, 5):
+	var ids := MemoryBook.wild_ids()
+	check(ids.size() == 9 and ids[-1] == MemoryBook.SHADOW, "nine memories to meet, the Shadow last")
+	check(not Endings.all_settled(book) and not book.shadow_ready(), "a new game isn't over, and the Shadow hides")
+	for id in ids.slice(0, ids.size() - 1):
 		book.remember(id, fog)
-	check(not Endings.all_settled(book), "one memory left means not over")
-	book.keep(Endings.WILD_IDS[5], fog)
-	check(Endings.all_settled(book), "all six settled means over")
-	for id: StringName in Endings.WILD_IDS:
-		check(MemoryBook.get_data(id).size() > 0, "%s is a real memory" % id)
+	check(book.shadow_ready(), "the Shadow comes out once everything else is settled")
+	check(not Endings.all_settled(book), "but it isn't over until the Shadow is settled too")
+	book.keep(MemoryBook.SHADOW, fog)
+	check(Endings.all_settled(book), "all nine settled means over")
 
 
 func test_what_you_kept_decides_the_ending() -> void:
-	check(Endings.pick(_settle([])) == &"home", "remember all: homecoming")
-	check(Endings.pick(_settle([&"kitecat"])) == &"home", "keep one: homecoming")
+	check(Endings.pick(_settle([])) == &"home", "remember everything: waking")
+	check(Endings.pick(_settle([&"kitecat"])) == &"home", "keep one: waking")
 	check(Endings.pick(_settle([&"kitecat", &"shellshy"])) == &"between", "keep two: low tide")
 	check(Endings.pick(_settle([&"kitecat", &"shellshy", &"hushmoth"])) == &"fog", "keep three (a full team): fog person")
+	check(Endings.pick(_settle([&"lanternheart"])) == &"lighthouse", "keep only the promise: the lighthouse")
+	check(Endings.pick(_settle([&"undertow"])) == &"together", "keep only the Shadow: the two of us")
+	check(Endings.pick(_settle([&"undertow", &"kitecat"])) == &"between", "the Shadow plus another: low tide")
 	check(MemoryBook.TEAM_MAX - 1 == 3, "a full team is three kept memories plus the paper boat")
-	check(Endings.pick(_settle([&"lanternheart"])) == &"lighthouse", "keep only the lighthouse: hidden ending")
-	check(Endings.pick(_settle([&"lanternheart", &"kitecat"])) == &"between", "lighthouse plus another: low tide")
 	for e: StringName in Endings.ENDINGS:
-		check(Endings.ENDINGS[e].lines.size() >= 4, "%s has its scene" % e)
+		check(Endings.ENDINGS[e].lines.size() >= 5, "%s has its scene" % e)
+
+
+func test_letting_go_of_a_kept_memory_remembers_it() -> void:
+	var book := MemoryBook.new()
+	var fog := FogField.new()
+	fog.add(&"pier", Vector3.ZERO, 100.0, 0.5)
+	fog.add(&"shops", Vector3(500, 0, 0), 100.0, 0.5)
+	book.keep(&"kitecat", fog, 7)
+	var thick := fog.level(&"pier")
+	book.release(&"kitecat", fog)
+	check(book.fate[&"kitecat"] == MemoryBook.Fate.REMEMBERED, "let go means remembered")
+	check(fog.level(&"pier") < thick, "and the fog it brought lifts")
+	check(not book.team().has(&"kitecat"), "and it leaves your team")
+	book.release(MemoryBook.STARTER, fog)
+	check(book.team().has(MemoryBook.STARTER), "you can't let go of the paper boat")
+
+
+func test_remembering_makes_your_team_stronger() -> void:
+	var book := MemoryBook.new()
+	var fog := FogField.new()
+	check(book.level_of(MemoryBook.STARTER) == MemoryBook.STARTER_LEVEL, "the paper boat starts at its level")
+	book.remember(&"kitecat", fog)
+	book.remember(&"drizzlet", fog)
+	check(book.level_of(MemoryBook.STARTER) == MemoryBook.STARTER_LEVEL + 2, "two remembered: two levels up")
+	book.keep(&"slamjaw", fog, 6)
+	check(book.level_of(&"slamjaw") == 8, "kept memories grow too")
+	check(book.top_level() == 8, "the strongest on the team")

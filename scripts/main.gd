@@ -23,6 +23,9 @@ var _from_door: Dictionary
 var _busy := false                   ## going through a door
 var _fade: ColorRect
 var _ended := false
+var residents: Array[Resident] = []
+var _mum_t := 35.0
+var _mum_i := 0
 
 # Capture mode, for screenshots: -- --capture=<file.png> [--frames=N] [--at=x,y] [--remember=ids]
 #   [--encounter=id] [--autobattle=action,grade] [--report] [--fog=level] [--title]
@@ -80,6 +83,12 @@ func _ready() -> void:
 		town.props.add_child(c)
 		town.over.add_child(c.glow)
 		creatures.append(c)
+		if id == MemoryBook.SHADOW:
+			c.visible = false
+			c.scale = Vector2(1.6, 1.6)
+	_add_resident(&"jun", TownMap.JUN_AT)
+	_add_resident(&"okada", interiors[&"toyshop"].origin + Vector2(5.6, 3.9) * TownMap.T)
+	_add_resident(&"reyes", interiors[&"classroom"].origin + Vector2(10.2, 3.4) * TownMap.T)
 
 	var fog_layer := CanvasLayer.new()
 	fog_layer.layer = 2
@@ -139,7 +148,9 @@ func _process(delta: float) -> void:
 	m.set_shader_parameter("focus", player.global_position + Vector2(0, -10) - screen_tl)
 	town.beam.rotation = sin(Time.get_ticks_msec() / 1000.0 * 0.6) * 1.1
 	var south := player.global_position.y > TownMap.GATE_Y
-	hud.set_hint(_inside != null, Endings.all_settled(book))
+	hud.set_hint(_inside != null, Story.goal(book))
+	_shadow_check()
+	_mum(delta)
 	if _inside:
 		hud.set_status(book.team(), 0.0, _inside.data.name)
 	else:
@@ -173,6 +184,8 @@ func _fight(c: MemoryCreature) -> void:
 	c.wander = false
 	hud.show_status(false)
 	var level := 3 + roundi(fog.density_at(v3(c.global_position)) * 6.0)   # thicker fog, stronger memories
+	if c.data.get("shadow", false):
+		level = maxi(level, book.top_level() + int(c.data.get("level_bonus", 0)) - 2)   # it grows with you
 	_meeting_level = level
 	var result := await battle.run(c.id, level)
 	if _report:
@@ -220,7 +233,13 @@ func _doors_and_things() -> void:
 		if player.global_position.y > _inside.exit_y():
 			_leave()
 			return
-		hud.set_prompt("SPACE  Look" if not _inside.spot_near(player.global_position).is_empty() else "")
+		if _resident_near():
+			hud.set_prompt("SPACE  Talk")
+		else:
+			hud.set_prompt("SPACE  Look" if not _inside.spot_near(player.global_position).is_empty() else "")
+		return
+	if _resident_near():
+		hud.set_prompt("SPACE  Talk")
 		return
 	var d := town.door_at(player.global_position)
 	if d.is_empty():
@@ -238,11 +257,18 @@ func _doors_and_things() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed(&"jump") or not _can_act():
 		return
+	var who := _resident_near()
+	if who:
+		music.play("blip", 1.2)
+		hud.show_notes(Story.resident_lines(who.id, book))
+		get_viewport().set_input_as_handled()
+		return
 	if _inside:
 		var spot := _inside.spot_near(player.global_position)
 		if not spot.is_empty():
 			music.play("blip", 0.8)
-			hud.show_note(spot.text)
+			var text: String = spot.text
+			hud.show_note(Story.look(text, book) if text.begins_with("@") else text)
 			get_viewport().set_input_as_handled()
 		return
 	var d := town.door_at(player.global_position)
@@ -278,7 +304,7 @@ func _enter(room: Interior, door: Dictionary, instant := false) -> void:
 	cam.reset_smoothing()
 	_fog_now = 0.0
 	music.town.volume_db = -20.0
-	if room.id == &"home" and Endings.all_settled(book):
+	if room.id == &"ward" and Endings.all_settled(book):
 		_end()
 		return
 	if not instant:
@@ -292,10 +318,8 @@ func _end() -> void:
 	player.frozen = true
 	hud.set_prompt("")
 	hud.show_status(false)
-	var kept := 0
-	for id: StringName in Endings.WILD_IDS:
-		kept += 1 if book.fate[id] == MemoryBook.Fate.KEPT else 0
-	var summary := "Remembered %d   ·   Kept %d" % [Endings.WILD_IDS.size() - kept, kept]
+	var kept := Endings.kept_ids(book).size()
+	var summary := "Remembered %d   ·   Kept %d" % [MemoryBook.wild_ids().size() - kept, kept]
 	var which := Endings.pick(book)
 	print("ENDING ", which)
 	var t := create_tween()
@@ -331,6 +355,57 @@ func _fade_to(a: float) -> void:
 	await t.finished
 
 
+# --- people, the Shadow, and Mum's voice -------------------------------------------------
+
+func _add_resident(id: StringName, at: Vector2) -> void:
+	var r := Resident.new()
+	r.setup(id, at)
+	town.props.add_child(r)
+	residents.append(r)
+	_refresh_residents()
+
+
+func _refresh_residents() -> void:
+	for r in residents:
+		var clear: bool = book.fate[Story.RESIDENTS[r.id].memory] == MemoryBook.Fate.REMEMBERED
+		if clear != r.get_meta("clear", false):
+			r.set_meta("clear", clear)
+			r.set_clear(clear)
+
+
+func _resident_near() -> Resident:
+	for r in residents:
+		if r.global_position.distance_to(player.global_position) < 20.0:
+			return r
+	return null
+
+
+## Once everything else is settled, the Shadow rises at the end of the pier.
+func _shadow_check() -> void:
+	if meeting != null or _fighting:
+		return
+	for c in creatures:
+		if c.id == MemoryBook.SHADOW and not c.visible and book.fate[c.id] == MemoryBook.Fate.WILD and book.shadow_ready():
+			c.visible = true
+			c.modulate.a = 0.0
+			c.create_tween().tween_property(c, "modulate:a", 1.0, 3.0)
+			music.play("gate", 0.6)
+			hud.whisper("The sea goes very quiet.")
+
+
+## Every so often, outdoors, Mum's voice gets through the fog.
+func _mum(delta: float) -> void:
+	if _inside or _fighting or _title != null or _ended or hud.is_open():
+		return
+	_mum_t -= delta
+	if _mum_t > 0.0:
+		return
+	_mum_t = randf_range(55.0, 85.0)
+	var reach := Story.mum_reach(book)
+	hud.whisper(Story.MUM[mini(_mum_i, reach - 1)])
+	_mum_i = mini(_mum_i + 1, reach - 1) if _mum_i < reach - 1 else (_mum_i + 1) % reach
+
+
 func _on_chose(kept: bool) -> void:
 	if meeting == null:
 		return
@@ -341,6 +416,7 @@ func _on_chose(kept: bool) -> void:
 		book.remember(meeting.id, fog)
 		music.play("remember")
 	hud.show_result(meeting.data, kept)
+	_refresh_residents()
 	var c := meeting
 	var t := create_tween().set_parallel()
 	if kept:
@@ -444,5 +520,6 @@ func _parse_capture_args() -> void:
 			for c in creatures:
 				if c.id == id:
 					player.position = c.position + Vector2(0, 10)
+	_refresh_residents()
 	cam.reset_smoothing()
 	_fog_now = fog.density_at(v3(player.position))

@@ -90,6 +90,13 @@ static func thing(kind: StringName, seed_n := 0) -> Image:
 		&"counter": return _counter()
 		&"umbrellas": return _umbrellas(seed_n)
 		&"stool": return _stool()
+		&"board": return _board()
+		&"boot": return _boot()
+		&"sickbed": return _sickbed()
+		&"monitor": return _monitor()
+		&"lilies": return _lilies()
+		&"coatchair": return _coatchair()
+		&"schooldesk": return _schooldesk()
 	return Image.create(8, 8, false, Image.FORMAT_RGBA8)
 
 
@@ -101,7 +108,9 @@ static func footprint(kind: StringName, img: Image) -> Vector2:
 	match kind:
 		&"bed": return Vector2(w, img.get_height() - 8)
 		&"counter", &"desk", &"bookshelf": return Vector2(w, 10)
-		&"chair", &"stool", &"lamp": return Vector2(w, 4)
+		&"chair", &"stool", &"lamp", &"monitor", &"lilies", &"coatchair": return Vector2(w, 4)
+		&"sickbed": return Vector2(w, img.get_height() - 10)
+		&"schooldesk": return Vector2(w, 8)
 	return Vector2(w, 8)
 
 
@@ -370,4 +379,111 @@ static func _stool() -> Image:
 	_box(img, Rect2i(1, 1, 10, 4), WOOD)
 	img.fill_rect(Rect2i(2, 5, 2, 6), DARK_WOOD)
 	img.fill_rect(Rect2i(8, 5, 2, 6), DARK_WOOD)
+	return _done(img)
+
+
+static func _board() -> Image:
+	var img := _new(64, 26)
+	_box(img, Rect2i(1, 1, 62, 22), Color("8a6a4c"))
+	img.fill_rect(Rect2i(3, 3, 58, 18), Color("3e5a4a"))
+	var chalk := Color("e8eee0")
+	# Jun's map: the harbour, a ferry line, the city, a big X.
+	for x in range(7, 22):
+		img.set_pixel(x, 15 + int(sin(x * 0.6) * 1.5), chalk)
+	for x in range(24, 46, 3):
+		img.fill_rect(Rect2i(x, 10, 2, 1), chalk)
+	img.fill_rect(Rect2i(48, 7, 3, 8), chalk)
+	img.fill_rect(Rect2i(52, 5, 3, 10), chalk)
+	img.fill_rect(Rect2i(56, 9, 2, 6), chalk)
+	for i in 5:
+		img.set_pixel(38 + i, 13 + i, Color("f0a0a0"))
+		img.set_pixel(42 - i, 13 + i, Color("f0a0a0"))
+	img.fill_rect(Rect2i(8, 21, 48, 2), Color("6a5040"))
+	img.fill_rect(Rect2i(14, 21, 4, 1), chalk)
+	return _done(img)
+
+
+static func _boot() -> Image:
+	var img := _new(10, 10)
+	img.fill_rect(Rect2i(2, 1, 5, 6), Color("c9443a"))
+	img.fill_rect(Rect2i(2, 6, 7, 3), Color("c9443a"))
+	img.fill_rect(Rect2i(3, 1, 2, 5), Color("e06a5a"))
+	img.fill_rect(Rect2i(2, 8, 7, 1), Color("7a2a26"))
+	img.set_pixel(7, 7, Color("eef0ea"))
+	img.set_pixel(4, 3, Color("eef0ea"))
+	return _done(img)
+
+
+static func _sickbed() -> Image:
+	var img := _new(30, 46)
+	var metal := Color("a9b2b8")
+	_box(img, Rect2i(1, 1, 28, 6), metal)                              # the rail at the head
+	img.fill_rect(Rect2i(2, 6, 26, 36), Color("f4f2ea"))
+	_box(img, Rect2i(6, 7, 18, 7), Color("ffffff"))                    # pillow
+	# Someone asleep: dark hair on the pillow, a small shape under the blanket.
+	img.fill_rect(Rect2i(11, 8, 8, 5), Color("4a3a34"))
+	img.fill_rect(Rect2i(12, 12, 6, 2), Color("f2c8a8"))
+	_box(img, Rect2i(2, 15, 26, 27), Color("8fb3c0"))
+	img.fill_rect(Rect2i(2, 15, 26, 3), Color("e9eeee"))
+	img.fill_rect(Rect2i(9, 19, 12, 14), Color("a3c3ce"))
+	img.fill_rect(Rect2i(10, 20, 10, 1), Color("b8d3dc"))
+	img.fill_rect(Rect2i(1, 42, 28, 3), metal.darkened(0.2))
+	return _done(img)
+
+
+static func _monitor() -> Image:
+	var img := _new(14, 30)
+	img.fill_rect(Rect2i(6, 12, 2, 15), Color("8a9298"))
+	img.fill_rect(Rect2i(3, 27, 8, 2), Color("8a9298"))
+	_box(img, Rect2i(1, 1, 12, 11), Color("5a646c"))
+	img.fill_rect(Rect2i(2, 3, 10, 6), Color("1a2a24"))
+	var g := Color("7ef0a0")
+	for x in 10:
+		var y := 6
+		if x == 4:
+			y = 4
+		elif x == 5:
+			y = 8
+		img.set_pixel(2 + x, y, g)
+	return _done(img)
+
+
+static func _lilies() -> Image:
+	var img := _new(14, 26)
+	var E := PixelArt
+	var bloom := E.draw_shapes([
+		E.ellipse(Vector2(0.3, 0.45), Vector2(0.2, 0.18), Color("f6f6ee")),
+		E.ellipse(Vector2(0.7, 0.4), Vector2(0.2, 0.18), Color("f6f6ee")),
+		E.ellipse(Vector2(0.5, 0.25), Vector2(0.18, 0.16), Color("fbfaf4")),
+		E.ellipse(Vector2(0.5, 0.7), Vector2(0.22, 0.2), Color("7faa6e")),
+	], 14, false)
+	img.blend_rect(bloom, Rect2i(0, 0, 14, 14), Vector2i(0, 0))
+	img.set_pixel(4, 6, Color("f0c060"))
+	img.set_pixel(9, 5, Color("f0c060"))
+	_box(img, Rect2i(4, 13, 6, 11), Color("b9c9d6"))
+	return _done(img)
+
+
+static func _coatchair() -> Image:
+	var img := _new(16, 24)
+	_box(img, Rect2i(3, 1, 10, 7), WOOD)
+	_box(img, Rect2i(3, 12, 10, 5), WOOD.lightened(0.05))
+	img.fill_rect(Rect2i(3, 17, 2, 6), DARK_WOOD)
+	img.fill_rect(Rect2i(11, 17, 2, 6), DARK_WOOD)
+	var coat := Color("f2c53d")
+	img.fill_rect(Rect2i(2, 2, 12, 13), coat)                        # a yellow raincoat over the back
+	img.fill_rect(Rect2i(2, 2, 12, 2), coat.lightened(0.2))
+	img.fill_rect(Rect2i(7, 4, 2, 10), coat.darkened(0.2))
+	for y in range(5, 14, 3):
+		img.set_pixel(5, y, Color("cfe3ea"))                          # still wet
+		img.set_pixel(11, y + 1, Color("cfe3ea"))
+	return _done(img)
+
+
+static func _schooldesk() -> Image:
+	var img := _new(22, 18)
+	_box(img, Rect2i(1, 1, 20, 9), Color("b08a62"))
+	img.fill_rect(Rect2i(2, 10, 18, 3), Color("7a5a44"))
+	img.fill_rect(Rect2i(2, 13, 2, 4), Color("6a6e74"))
+	img.fill_rect(Rect2i(18, 13, 2, 4), Color("6a6e74"))
 	return _done(img)

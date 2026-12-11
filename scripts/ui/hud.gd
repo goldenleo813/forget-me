@@ -26,6 +26,8 @@ var note_label: Label
 var note_more: Label
 var prompt: Label
 var _note_tween: Tween
+var _queue: Array = []
+var whisper_label: Label
 var _showing_result := false
 var _team_full := false
 var _team_cache: Array[StringName] = []
@@ -125,6 +127,17 @@ func _ready() -> void:
 	prompt.add_theme_color_override("font_outline_color", INK)
 	prompt.add_theme_constant_override("outline_size", 4)
 	add_child(prompt)
+	whisper_label = Label.new()
+	whisper_label.position = Vector2(60, 130)
+	whisper_label.size = Vector2(520, 40)
+	whisper_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	whisper_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	whisper_label.add_theme_font_size_override("font_size", 11)
+	whisper_label.add_theme_color_override("font_color", Color("e8e4f4"))
+	whisper_label.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.16, 0.6))
+	whisper_label.add_theme_constant_override("outline_size", 5)
+	whisper_label.modulate.a = 0.0
+	add_child(whisper_label)
 
 
 func show_encounter(data: Dictionary, team_full := false) -> void:
@@ -182,6 +195,21 @@ func is_open() -> bool:
 
 
 ## A line of text about something you looked at, or a door that won't open.
+## Several notes in a row: each SPACE moves to the next.
+func show_notes(lines: Array) -> void:
+	_queue = lines.slice(1)
+	show_note(lines[0])
+
+
+## Words from far away, faint at the top of the screen, gone on their own. Doesn't stop you walking.
+func whisper(text: String) -> void:
+	whisper_label.text = text
+	var t := whisper_label.create_tween()
+	t.tween_property(whisper_label, "modulate:a", 0.85, 2.0)
+	t.tween_interval(3.0 + text.length() * 0.04)
+	t.tween_property(whisper_label, "modulate:a", 0.0, 2.5)
+
+
 func show_note(text: String) -> void:
 	_open = true
 	_note = true
@@ -195,9 +223,9 @@ func show_note(text: String) -> void:
 	_note_tween.tween_callback(func(): note_more.visible = true)
 
 
-func set_hint(indoors: bool, settled := false) -> void:
-	if settled and not indoors:
-		hint.text = "Every memory is settled.      Go home."
+func set_hint(indoors: bool, goal := "") -> void:
+	if goal != "" and not indoors:
+		hint.text = goal
 		hint.add_theme_color_override("font_color", Color("ffe6a0"))
 		return
 	hint.add_theme_color_override("font_color", Color(0.95, 0.95, 0.92, 0.85))
@@ -214,7 +242,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _note:
 		if event.is_action_pressed(&"jump") or event.is_action_pressed(&"ui_accept"):
-			if note_more.visible:
+			if note_more.visible and not _queue.is_empty():
+				show_note(_queue.pop_front())
+			elif note_more.visible:
 				_note = false
 				_open = false
 				note_panel.visible = false
