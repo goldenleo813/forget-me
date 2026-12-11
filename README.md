@@ -4,6 +4,8 @@ A small monster-collecting game in a fog-bound harbour town. **Every monster is 
 
 You wake up on the pier of Lull with nothing but your name, Wren, written in crayon on a paper boat. Strange little creatures drift through the fog. Each one is a memory of yours: a kite flown with Dad, a door slammed in anger, a promise made at the top of the lighthouse. Beat one in a rhythm battle, then choose. **Keep** it, and it fights for you, but you forget it for good and the fog grows thicker. **Remember** it, and it's gone, but the fog lifts, you get stronger, and you find out a little more about who you are, and why you're here.
 
+**▶ Play in your browser: [goldenleo813.itch.io/forget-me](https://goldenleo813.itch.io/forget-me)**
+
 ![A rhythm battle on a rainy street](docs/images/battle.png)
 
 ## How it plays
