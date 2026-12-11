@@ -74,13 +74,14 @@ func build(world: Node2D, props: Node2D, at: Vector2) -> void:
 				cs.position = Vector2(0, -foot.y / 2)
 				body.add_child(cs)
 				s.add_child(body)
-		if kind == &"lamp":
+		if kind == &"lamp" or kind == &"lens":
+			var big := kind == &"lens"
 			var glow := Sprite2D.new()
-			glow.texture = PixelArt.glow(64, Color(1.0, 0.85, 0.55, 0.5), 2.0)
+			glow.texture = PixelArt.glow(128 if big else 64, Color(1.0, 0.85, 0.55, 0.6 if big else 0.5), 2.0)
 			var m := CanvasItemMaterial.new()
 			m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 			glow.material = m
-			glow.position = spot + Vector2(0, -27)
+			glow.position = spot + Vector2(0, -30 if big else -27)
 			glow.z_index = 20
 			world.add_child(glow)
 		var text: String = t[2]

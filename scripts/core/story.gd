@@ -105,6 +105,14 @@ static func look(key: String, book: MemoryBook) -> String:
 			if book.fate[&"lilybell"] == R:
 				return "Lilies. Grandma's favourite. Somebody remembered."
 			return "Lilies. Somebody brings fresh ones every day."
+		"@light_window":
+			if book.fate[&"lanternheart"] == R:
+				return "This is where you and Jun sat with your legs through the rail, and promised."
+			return "Far out, a ferry's lights. Or a star. It's hard to tell in the fog."
+		"@light_boot":
+			if book.fate[MemoryBook.SHADOW] == R:
+				return "Your other red boot. The keeper found it on the rocks, and kept it, in case someone came looking."
+			return "A small red rain boot. Someone has set it down very carefully, as if it matters."
 		"@class_board":
 			match book.fate[&"chalkwing"]:
 				R: return "Jun's map is still on the board: the ferry, the city, a big X. Nobody ever wiped it off."

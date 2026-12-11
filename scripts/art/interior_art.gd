@@ -97,6 +97,7 @@ static func thing(kind: StringName, seed_n := 0) -> Image:
 		&"lilies": return _lilies()
 		&"coatchair": return _coatchair()
 		&"schooldesk": return _schooldesk()
+		&"lens": return _lens()
 	return Image.create(8, 8, false, Image.FORMAT_RGBA8)
 
 
@@ -486,4 +487,23 @@ static func _schooldesk() -> Image:
 	img.fill_rect(Rect2i(2, 10, 18, 3), Color("7a5a44"))
 	img.fill_rect(Rect2i(2, 13, 2, 4), Color("6a6e74"))
 	img.fill_rect(Rect2i(18, 13, 2, 4), Color("6a6e74"))
+	return _done(img)
+
+
+static func _lens() -> Image:
+	var img := _new(36, 44)
+	var brass := Color("b8904a")
+	_box(img, Rect2i(4, 30, 28, 12), brass.darkened(0.2))               # the pedestal
+	_box(img, Rect2i(8, 26, 20, 6), brass)
+	var E := PixelArt
+	var glass := E.draw_shapes([
+		E.ellipse(Vector2(0.5, 0.5), Vector2(0.42, 0.44), Color("ffe9a8")),
+		E.ellipse(Vector2(0.5, 0.5), Vector2(0.26, 0.28), Color("fff7d6"), false),
+	], 28)
+	for y in range(5, 24, 4):
+		for x in 28:
+			var c := glass.get_pixel(x, y)
+			if c.a > 0.5:
+				glass.set_pixel(x, y, c.darkened(0.12))                 # the ridges of the lens
+	img.blend_rect(glass, Rect2i(0, 0, 28, 28), Vector2i(4, 0))
 	return _done(img)

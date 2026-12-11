@@ -194,6 +194,7 @@ func _place_props() -> void:
 	bob.tween_property(b, "position:y", b.position.y, 1.6).set_trans(Tween.TRANS_SINE)
 	var lh := Vector2(23 * T, 61 * T)
 	_prop(TileArt.lighthouse(), lh, Vector2(30, 16))
+	doors.append({ "pos": lh, "key": &"lighthouse" })
 	beam = Sprite2D.new()
 	beam.texture = _beam_texture()
 	beam.offset = Vector2(0, -90)

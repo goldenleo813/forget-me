@@ -14,7 +14,7 @@ const KINDS := [
 	&"window", &"photo", &"clock", &"calendar", &"kites", &"shelf", &"board",
 	&"rug", &"bowl", &"boot",
 	&"bed", &"desk", &"chair", &"bookshelf", &"table", &"plant", &"lamp", &"armchair", &"radio",
-	&"counter", &"umbrellas", &"stool", &"sickbed", &"monitor", &"lilies", &"coatchair", &"schooldesk",
+	&"counter", &"umbrellas", &"stool", &"sickbed", &"monitor", &"lilies", &"coatchair", &"schooldesk", &"lens",
 ]
 
 const ROOMS := {
@@ -104,6 +104,17 @@ const ROOMS := {
 			[&"plant", Vector2(1.0, 8.1), ""],
 		],
 	},
+	&"lamproom": {
+		"name": "The Lighthouse", "size": Vector2i(10, 8), "wall": Color("8f8aa6"), "floor": "dark",
+		"things": [
+			[&"window", Vector2(2.2, 1.6), "The rocks below. The waves never stop here, not even in a dream."],
+			[&"window", Vector2(7.8, 1.6), "@light_window"],
+			[&"lens", Vector2(5.0, 4.9), "The great lamp turns and turns. It has never once stopped looking for someone."],
+			[&"desk", Vector2(2.4, 3.4), "The keeper's log. Last entry: 4:12. CHILD ON THE ROCKS. BOAT SENT. The pen went through the paper."],
+			[&"chair", Vector2(2.4, 4.3), ""],
+			[&"boot", Vector2(7.6, 6.4), "@light_boot"],
+		],
+	},
 	&"books": {
 		"name": "Bookshop", "size": Vector2i(14, 9), "wall": Color("9b8a74"), "floor": "wood",
 		"things": [
@@ -130,6 +141,7 @@ const DOORS := {
 	&"house_b": "Locked. A note on the door says BACK SOON. The paper is yellow with age.",
 	&"hospital": &"ward",
 	&"school": &"classroom",
+	&"lighthouse": &"lamproom",
 }
 
 
