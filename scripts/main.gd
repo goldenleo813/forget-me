@@ -10,6 +10,8 @@ var town := TownBuilder.new()
 var player: Player
 var cam: FollowCamera
 var hud: Hud
+var battle: BattleScene
+var battle_ui: BattleUI
 var env: Environment
 var creatures: Array[MemoryCreature] = []
 var meeting: MemoryCreature
@@ -18,6 +20,7 @@ var _fog_now := 0.5
 # Capture mode, for screenshots: -- --capture=<file.png> [--frames=N] [--at=x,y,z] [--yaw=rad] [--encounter=id]
 var _capture_path := ""
 var _capture_frames := 90
+var _report := false
 
 
 func _ready() -> void:
@@ -44,6 +47,11 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.chose.connect(_on_chose)
+	battle_ui = BattleUI.new()
+	add_child(battle_ui)
+	battle = BattleScene.new()
+	add_child(battle)
+	battle.setup(battle_ui, cam, player, book)
 	_refresh_gate()
 	fog.changed.connect(func(_d, _l): _refresh_gate())
 	_parse_capture_args()
@@ -57,13 +65,13 @@ func _process(delta: float) -> void:
 	var district := "pier" if player.global_position.z > TownBuilder.GATE_Z else "shops"
 	hud.set_status(book.team(), fog.level(StringName(district)), district)
 
-	if meeting == null and not hud.is_open():
+	if meeting == null and not hud.is_open() and not _fighting:
 		player.frozen = false
 		for c in creatures:
 			if c.visible and c.touching(player.global_position):
-				_meet(c)
+				_fight(c)
 				break
-	elif meeting != null and not hud.is_open():
+	elif meeting != null and not hud.is_open() and not _fighting:
 		meeting = null
 
 	if _capture_path != "":
@@ -74,22 +82,50 @@ func _process(delta: float) -> void:
 			get_tree().quit()
 
 
-func _meet(c: MemoryCreature) -> void:
+var _fighting := false
+
+
+## Touching a memory starts a fight. Wear it down, and then you choose: keep it, or remember it.
+func _fight(c: MemoryCreature) -> void:
 	meeting = c
+	_fighting = true
 	player.frozen = true
 	player.velocity = Vector3.ZERO
-	c.set_process(false)
-	# Turn the camera so the memory stands beside you, not hidden behind you.
-	var to := c.global_position - player.global_position
-	cam.yaw = atan2(-to.x, -to.z) + 0.55
-	hud.show_encounter(c.data)
+	hud.show_status(false)
+	var level := 3 + roundi(fog.density_at(c.global_position) * 6.0)   # thicker fog, stronger memories
+	_meeting_level = level
+	var result := await battle.run(c, level)
+	if _report:
+		print("BATTLE %s vs %s Lv%d -> %s" % [book.team(), c.id, level, BattleScene.Result.keys()[result]])
+		get_tree().quit()
+		return
+	_fighting = false
+	hud.show_status(true)
+	match result:
+		BattleScene.Result.WON:
+			c.wander = false
+			var to := c.global_position - player.global_position
+			cam.yaw = atan2(-to.x, -to.z) + 0.55
+			hud.show_encounter(c.data, book.team_full())
+		BattleScene.Result.RAN:
+			c.cooldown = 3.0
+			meeting = null
+		BattleScene.Result.LOST:
+			c.cooldown = 3.0
+			meeting = null
+			player.global_position = TownBuilder.START
+			cam.global_position = player.global_position + Vector3.UP * 1.2
+			cam.yaw = 0.0
+
+
+var _meeting_level := 5
 
 
 func _on_chose(kept: bool) -> void:
 	if meeting == null:
 		return
 	if kept:
-		book.keep(meeting.id, fog)
+		book.keep(meeting.id, fog, _meeting_level)
 	else:
 		book.remember(meeting.id, fog)
 	hud.show_result(meeting.data, kept)
@@ -179,6 +215,15 @@ func _parse_capture_args() -> void:
 				for c in creatures:
 					if c.id == StringName(id):
 						c.visible = false
+		elif a == "--report":
+			_report = true
+		elif a.begins_with("--fog="):
+			var lv := float(a.trim_prefix("--fog="))
+			fog.change(&"pier", lv - fog.level(&"pier"))
+		elif a.begins_with("--autobattle="):
+			var parts := a.trim_prefix("--autobattle=").split(",")   # action,grade
+			battle_ui.auto_pick = int(parts[0])
+			battle_ui.auto_grade = int(parts[1])
 		elif a.begins_with("--encounter="):
 			var id := StringName(a.trim_prefix("--encounter="))
 			for c in creatures:

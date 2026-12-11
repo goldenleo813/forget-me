@@ -6,6 +6,8 @@ const WANDER_RADIUS := 3.0
 const SPEED := 1.3
 const TOUCH_RANGE := 1.3
 
+var wander := true            ## off during a fight
+var cooldown := 0.0           ## after you run away, it won't start another fight for a moment
 var id: StringName
 var data: Dictionary
 var home: Vector3
@@ -29,6 +31,10 @@ func setup(memory_id: StringName, at: Vector3) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	cooldown = maxf(0.0, cooldown - delta)
+	body.position.y = 0.55 + sin(_t * 2.4) * 0.12
+	if not wander:
+		return
 	if _wait > 0.0:
 		_wait -= delta
 	else:
@@ -41,11 +47,10 @@ func _process(delta: float) -> void:
 		else:
 			position += to.normalized() * SPEED * delta
 			body.rotation.y = lerp_angle(body.rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-6.0 * delta))
-	body.position.y = 0.55 + sin(_t * 2.4) * 0.12
 
 
 func touching(p: Vector3) -> bool:
-	return Vector2(p.x - position.x, p.z - position.z).length() < TOUCH_RANGE and absf(p.y - position.y) < 2.0
+	return cooldown <= 0.0 and Vector2(p.x - position.x, p.z - position.z).length() < TOUCH_RANGE and absf(p.y - position.y) < 2.0
 
 
 ## Each emotion gets its own silhouette on a round body.
@@ -76,6 +81,17 @@ func _build(type: StringName) -> Node3D:
 			var shell := _sphere(0.5, Color(0.8, 0.72, 0.62), Vector3(0, 0.05, 0.12))
 			shell.scale = Vector3(1.05, 1.05, 0.8)
 			root.add_child(shell)
+		&"self":      # a folded paper-boat hat with your name on it
+			var hat := MeshInstance3D.new()
+			var pm := PrismMesh.new()
+			pm.size = Vector3(0.75, 0.38, 0.32)
+			hat.mesh = pm
+			hat.position = Vector3(0, 0.5, 0)
+			hat.rotation_degrees.y = 90
+			var hm := StandardMaterial3D.new()
+			hm.albedo_color = Color(0.97, 0.96, 0.9)
+			hat.material_override = hm
+			root.add_child(hat)
 		&"love":      # a glowing heart-lamp in its chest
 			var glow := _sphere(0.14, Color(1.0, 0.9, 0.6), Vector3(0, -0.05, -0.36), 3.0)
 			root.add_child(glow)

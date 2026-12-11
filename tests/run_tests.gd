@@ -14,6 +14,14 @@ func _init() -> void:
 		"test_a_memory_resolves_only_once",
 		"test_kept_memories_form_the_team",
 		"test_remembering_a_pier_memory_opens_the_shops_gate",
+		"test_emotions_go_round_in_a_circle",
+		"test_a_good_press_hits_harder_and_braces_better",
+		"test_same_type_moves_hit_harder",
+		"test_the_faster_memory_moves_first",
+		"test_wild_memories_pick_the_move_that_hurts_most",
+		"test_rhythm_grades",
+		"test_a_fight_takes_a_few_hits",
+		"test_every_memory_has_stats_and_real_moves",
 	]:
 		call(t)
 	print("%d passed, %d failed" % [passes, failures])
@@ -78,7 +86,7 @@ func test_kept_memories_form_the_team() -> void:
 	book.keep(&"slamjaw", f)
 	book.remember(&"hushmoth", f)
 	book.keep(&"shellshy", f)
-	check(book.team() == [&"slamjaw", &"shellshy"], "team is the kept ones")
+	check(book.team() == [&"paperboat", &"slamjaw", &"shellshy"], "team is the starter plus the kept ones")
 	check(book.count(MemoryBook.Fate.WILD) == 3, "three still wild")
 
 
@@ -87,3 +95,66 @@ func test_remembering_a_pier_memory_opens_the_shops_gate() -> void:
 	check(not f.gate_open(&"shops"), "shops start walled off by fog")
 	MemoryBook.new().remember(&"kitecat", f)
 	check(f.gate_open(&"shops"), "remembering Kitecat thins the shops fog enough to walk in")
+
+
+func test_emotions_go_round_in_a_circle() -> void:
+	check(Battle.type_mult(&"joy", &"sorrow") == Battle.STRONG, "joy beats sorrow")
+	check(Battle.type_mult(&"sorrow", &"joy") == Battle.WEAK, "and not the other way")
+	check(Battle.type_mult(&"love", &"joy") == Battle.STRONG, "love beats joy (the circle closes)")
+	check(Battle.type_mult(&"joy", &"fear") == 1.0, "far apart: neutral")
+	check(Battle.type_mult(&"self", &"anger") == 1.0, "your own memory is neutral")
+
+
+func test_a_good_press_hits_harder_and_braces_better() -> void:
+	var a := Battle.Fighter.new(&"paperboat", 5)
+	var d := Battle.Fighter.new(&"hushmoth", 5)
+	var plain := Battle.damage(a, d, &"fold")
+	var perfect := Battle.damage(a, d, &"fold", Rhythm.attack_mult(Rhythm.Grade.PERFECT))
+	var braced := Battle.damage(a, d, &"fold", 1.0, Rhythm.defend_mult(Rhythm.Grade.PERFECT))
+	check(perfect > plain and braced < plain, "perfect %d > plain %d > braced %d" % [perfect, plain, braced])
+
+
+func test_same_type_moves_hit_harder() -> void:
+	var cat := Battle.Fighter.new(&"kitecat", 5)
+	var boat := Battle.Fighter.new(&"paperboat", 5)
+	check(Battle.damage(cat, boat, &"kite_dive") > Battle.damage(boat, boat, &"kite_dive") * 1.05, "Kitecat's own move")
+
+
+func test_the_faster_memory_moves_first() -> void:
+	var moth := Battle.Fighter.new(&"hushmoth", 5)
+	var shell := Battle.Fighter.new(&"shellshy", 5)
+	check(Battle.first(shell, moth) == moth, "the moth is quicker")
+
+
+func test_wild_memories_pick_the_move_that_hurts_most() -> void:
+	var cat := Battle.Fighter.new(&"kitecat", 5)
+	var rain := Battle.Fighter.new(&"drizzlet", 5)
+	check(Battle.ai_move(cat, rain) == &"kite_dive", "joy move on sorrow")
+	var heart := Battle.Fighter.new(&"lanternheart", 5)
+	check(Battle.ai_move(rain, heart) == &"downpour", "own move when nothing is weak")
+
+
+func test_rhythm_grades() -> void:
+	check(Rhythm.grade(0.0) == Rhythm.Grade.PERFECT, "on the beat")
+	check(Rhythm.grade(-0.1) == Rhythm.Grade.GOOD, "a little early")
+	check(Rhythm.grade(0.2) == Rhythm.Grade.MISS, "too late")
+
+
+func test_a_fight_takes_a_few_hits() -> void:
+	# Paperboat against a wild memory of a similar level: about three plain hits, two perfect ones.
+	var boat := Battle.Fighter.new(&"paperboat", 5)
+	for id: StringName in [&"kitecat", &"drizzlet", &"slamjaw", &"hushmoth", &"shellshy", &"lanternheart"]:
+		var wild := Battle.Fighter.new(id, 6)
+		var plain := ceili(float(wild.max_hp) / Battle.damage(boat, wild, &"fold"))
+		var perfect := ceili(float(wild.max_hp) / Battle.damage(boat, wild, &"fold", 1.5))
+		check(plain >= 2 and plain <= 5, "%s takes %d plain hits" % [id, plain])
+		check(perfect < plain, "%s: perfect presses shorten the fight (%d)" % [id, perfect])
+		var back := ceili(float(boat.max_hp) / Battle.damage(wild, boat, Battle.ai_move(wild, boat)))
+		check(back >= 2, "%s needs %d hits to beat Paperboat" % [id, back])
+
+
+func test_every_memory_has_stats_and_real_moves() -> void:
+	for m: Dictionary in MemoryBook.DATA:
+		check(m.stats.size() == 4, "%s has 4 stats" % m.id)
+		for mv: StringName in m.moves:
+			check(Battle.MOVES.has(mv), "%s knows a real move %s" % [m.id, mv])

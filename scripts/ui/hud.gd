@@ -13,6 +13,7 @@ var body: Label
 var choice_row: HBoxContainer
 var _open := false
 var _showing_result := false
+var _team_full := false
 
 
 func _ready() -> void:
@@ -25,7 +26,7 @@ func _ready() -> void:
 	hint.anchor_bottom = 1.0
 	hint.offset_top = -40
 	hint.offset_bottom = -12
-	hint.text = "WASD move   SHIFT run   SPACE jump (keep running and jump again to go higher)   Q/E or drag to turn the camera"
+	hint.text = "WASD move   SHIFT run   SPACE jump (keep running and jump again to go higher)   Q/E or drag: camera   Touch a memory to face it"
 
 	panel = PanelContainer.new()
 	panel.anchor_left = 0.5
@@ -63,13 +64,17 @@ func _ready() -> void:
 	add_child(panel)
 
 
-func show_encounter(data: Dictionary) -> void:
+func show_encounter(data: Dictionary, team_full := false) -> void:
 	_open = true
 	_showing_result = false
+	_team_full = team_full
 	title.text = "%s  (%s)" % [data.name, String(data.type).to_upper()]
 	title.add_theme_color_override("font_color", MemoryBook.TYPES[data.type])
-	body.text = "A memory has taken shape in the fog. It looks at you as if it knows you."
+	body.text = "It has stopped struggling. It looks at you as if it knows you."
+	if team_full:
+		body.text += "  (Your team is full: you can only remember it.)"
 	choice_row.visible = true
+	choice_row.get_child(0).modulate.a = 0.35 if team_full else 1.0
 	panel.visible = true
 
 
@@ -100,12 +105,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed(&"jump") or event.is_action_pressed(&"ui_accept"):
 			close()
 			get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"keep"):
+	elif event.is_action_pressed(&"keep") and not _team_full:
 		chose.emit(true)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"remember"):
 		chose.emit(false)
 		get_viewport().set_input_as_handled()
+
+
+func show_status(on: bool) -> void:
+	team_label.visible = on
+	fog_label.visible = on
+	hint.visible = on
 
 
 func set_status(team: Array[StringName], fog: float, district: String) -> void:
