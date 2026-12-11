@@ -1,0 +1,109 @@
+class_name Rooms
+extends RefCounted
+## What's behind each door in town. Inside, there's no fog. There are things to look at, and they
+## remember more than you do.
+##
+## A room is so many tiles wide and tall. The top two rows are the back wall; the door is at the bottom
+## in the middle. Each thing is [kind, position in tiles (where it stands), what you see when you look at it].
+## Wall things (window, photo, clock...) hang on the back wall; "rug" and "bowl" lie flat on the floor.
+
+const WALL_KINDS := [&"window", &"photo", &"clock", &"calendar", &"kites", &"shelf"]
+const FLAT_KINDS := [&"rug", &"bowl"]
+const KINDS := [
+	&"window", &"photo", &"clock", &"calendar", &"kites", &"shelf",
+	&"rug", &"bowl",
+	&"bed", &"desk", &"chair", &"bookshelf", &"table", &"plant", &"lamp", &"armchair", &"radio",
+	&"counter", &"umbrellas", &"stool",
+]
+
+const ROOMS := {
+	&"home": {
+		"name": "Your House", "size": Vector2i(14, 9), "wall": Color("8fa3bb"), "floor": "wood",
+		"things": [
+			[&"window", Vector2(2.5, 1.6), "Grey. Only grey, as if the world forgot to finish drawing itself."],
+			[&"calendar", Vector2(5.0, 1.5), "The days are crossed out, one by one. Then the crosses stop."],
+			[&"photo", Vector2(8.0, 1.5), "A family photo. Where the faces should be, there's only fog."],
+			[&"window", Vector2(10.4, 1.6), "Somewhere out there, a lighthouse turns."],
+			[&"bed", Vector2(2.0, 4.6), "Your bed. The sheets are cold, as if nobody has slept here in a long time."],
+			[&"desk", Vector2(6.0, 3.3), "A crayon drawing of a paper boat. A name is written on the sail. You can't read it."],
+			[&"chair", Vector2(6.0, 4.2), ""],
+			[&"bookshelf", Vector2(12.2, 3.3), "Picture books. Every one of them is about the sea."],
+			[&"rug", Vector2(7.5, 6.6), ""],
+			[&"table", Vector2(10.0, 6.4), "A plate and a cup. Only one of each."],
+			[&"plant", Vector2(12.9, 8.1), "A plant. Somebody still waters it. Not you."],
+			[&"lamp", Vector2(1.0, 8.1), ""],
+		],
+	},
+	&"neighbour": {
+		"name": "Next Door", "size": Vector2i(12, 8), "wall": Color("b39a98"), "floor": "dark",
+		"things": [
+			[&"window", Vector2(2.5, 1.6), "The curtains are open. Someone used to watch the street from here."],
+			[&"clock", Vector2(6.0, 1.4), "The clock stopped at 4:12."],
+			[&"photo", Vector2(8.2, 1.5), "An old woman and a yellow cat, both squinting into the sun."],
+			[&"armchair", Vector2(3.0, 4.4), "An armchair, worn into the shape of someone who sat here every day."],
+			[&"radio", Vector2(5.0, 3.3), "The radio hisses. Under the static, a song you almost know."],
+			[&"bookshelf", Vector2(10.2, 3.3), "Letters tied with string, all to the same person. None were sent."],
+			[&"rug", Vector2(6.0, 5.8), ""],
+			[&"bowl", Vector2(8.5, 6.2), "A cat bowl, still half full. There's a kite painted on the side."],
+			[&"plant", Vector2(10.9, 7.1), ""],
+			[&"lamp", Vector2(1.0, 7.1), ""],
+		],
+	},
+	&"toyshop": {
+		"name": "Toy Shop", "size": Vector2i(14, 9), "wall": Color("c4b98e"), "floor": "check",
+		"things": [
+			[&"shelf", Vector2(3.0, 1.7), "Spinning tops, tin cars, a doll with no face."],
+			[&"kites", Vector2(7.0, 1.5), "Kites hang from the ceiling. One string has been cut."],
+			[&"shelf", Vector2(11.0, 1.7), "A jar of marbles. You know, somehow, that the blue one is lucky."],
+			[&"counter", Vector2(7.0, 5.0), "Nobody behind the counter. A bell, and a sign: RING FOR SERVICE. You don't."],
+			[&"stool", Vector2(9.5, 3.6), ""],
+			[&"plant", Vector2(1.0, 8.1), ""],
+			[&"plant", Vector2(12.9, 8.1), ""],
+		],
+	},
+	&"umbrellas": {
+		"name": "Umbrella Shop", "size": Vector2i(12, 8), "wall": Color("8e9fa8"), "floor": "dark",
+		"things": [
+			[&"window", Vector2(2.5, 1.6), "Rain runs down the glass, though you can't hear it."],
+			[&"shelf", Vector2(9.0, 1.7), "Rain boots in a row, smallest to biggest. A red pair is missing."],
+			[&"umbrellas", Vector2(2.0, 4.4), "Umbrellas of every colour. All of them are wet."],
+			[&"umbrellas", Vector2(10.0, 4.4), "One umbrella is turned inside out, as if it gave up."],
+			[&"counter", Vector2(6.0, 4.8), "A ledger lies open. The last sale: one small blue umbrella, for a child."],
+			[&"rug", Vector2(6.0, 6.6), ""],
+		],
+	},
+	&"books": {
+		"name": "Bookshop", "size": Vector2i(14, 9), "wall": Color("9b8a74"), "floor": "wood",
+		"things": [
+			[&"bookshelf", Vector2(2.0, 3.3), "A whole shelf of diaries. The handwriting changes partway through each one."],
+			[&"bookshelf", Vector2(5.0, 3.3), "Maps of this town. Each one is missing a different street."],
+			[&"bookshelf", Vector2(9.0, 3.3), "Books about lighthouses, and the people who kept them."],
+			[&"bookshelf", Vector2(12.0, 3.3), ""],
+			[&"counter", Vector2(10.0, 6.6), "A bookmark on the counter: a pressed flower that still glows a little."],
+			[&"armchair", Vector2(3.0, 6.6), "A book left open: How to Find Your Way in Fog. Every page after the first is blank."],
+			[&"lamp", Vector2(4.6, 6.4), ""],
+			[&"rug", Vector2(6.0, 7.4), ""],
+		],
+	},
+}
+
+## Every door in town: a room's id, or what you find when it won't open.
+const DOORS := {
+	&"home": &"home",
+	&"neighbour": &"neighbour",
+	&"shop_a": &"toyshop",
+	&"shop_b": &"umbrellas",
+	&"shop_c": &"books",
+	&"house_a": "Locked. From inside, a sound like crying... no. It's only the rain.",
+	&"house_b": "Locked. A note on the door says BACK SOON. The paper is yellow with age.",
+	&"house_c": "Locked. Through the keyhole: a room full of fog.",
+	&"school": "The school gates are chained shut. Not yet.",
+}
+
+
+static func is_wall(kind: StringName) -> bool:
+	return kind in WALL_KINDS
+
+
+static func is_flat(kind: StringName) -> bool:
+	return kind in FLAT_KINDS

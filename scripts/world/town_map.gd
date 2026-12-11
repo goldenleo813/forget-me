@@ -28,6 +28,7 @@ const DECK := Rect2i(14, 58, 12, 7)  ## the platform at the end of the pier
 var props: Node2D                    ## y-sorted: everything that stands up
 var over: Node2D                     ## drawn above the fog: lamp glows and the lighthouse beam
 var lights: Array[Node2D] = []
+var doors: Array[Dictionary] = []    ## { pos (the doorstep), key (into Rooms.DOORS) }
 var gate_wall: ColorRect
 var gate_body: StaticBody2D
 var beam: Sprite2D
@@ -125,16 +126,19 @@ func _place_props() -> void:
 	var walls := [Color("d8cbb4"), Color("c9c2b0"), Color("b9ad98"), Color("cfc0a8")]
 	# The high street: shops on both sides.
 	var n := 0
+	var row := 0
 	for ty in [9, 17, 25]:
-		_prop(TileArt.house(80, 64, roofs[n % 5], walls[n % 4], true, n), Vector2(10.5 * T, ty * T), Vector2(76, 40))
+		_house(TileArt.house(80, 64, roofs[n % 5], walls[n % 4], true, n), Vector2(10.5 * T, ty * T), ["shop_a", "shop_b", "shop_c"][row])
 		n += 1
-		_prop(TileArt.house(80, 64, roofs[n % 5], walls[(n + 1) % 4], n % 2 == 0, n), Vector2(29.5 * T, ty * T + 4), Vector2(76, 40))
+		_house(TileArt.house(80, 64, roofs[n % 5], walls[(n + 1) % 4], n % 2 == 0, n), Vector2(29.5 * T, ty * T + 4), ["house_a", "house_b", "house_c"][row])
 		n += 1
+		row += 1
 	# The old school at the top of the street.
 	_prop(TileArt.house(144, 80, Color("5a4a5a"), Color("cbbfa8"), false, 50), Vector2(20 * T, 5 * T), Vector2(140, 50))
+	doors.append({ "pos": Vector2(20 * T, 5 * T), "key": &"school" })
 	# Your house, and the neighbours.
-	_prop(TileArt.house(80, 64, Color("4a6078"), Color("dccfb6"), false, 21), Vector2(8 * T, 38 * T + 4), Vector2(76, 40))
-	_prop(TileArt.house(80, 64, Color("7a5a48"), Color("c9c2b0"), false, 22), Vector2(31 * T, 39 * T + 4), Vector2(76, 40))
+	_house(TileArt.house(80, 64, Color("4a6078"), Color("dccfb6"), false, 21), Vector2(8 * T, 38 * T + 4), "home")
+	_house(TileArt.house(80, 64, Color("7a5a48"), Color("c9c2b0"), false, 22), Vector2(31 * T, 39 * T + 4), "neighbour")
 	_prop(TileArt.mailbox(), Vector2(11.4 * T, 39 * T), Vector2(6, 4))
 	_prop(TileArt.fence(5), Vector2(3.5 * T, 42 * T), Vector2(42, 4))
 	_prop(TileArt.fence(5), Vector2(35 * T, 42.5 * T), Vector2(42, 4))
@@ -191,6 +195,19 @@ func _place_props() -> void:
 	beam.material = _additive()
 	over.add_child(beam)
 	_glow(lh + Vector2(0, -94), 90, Color(1.0, 0.92, 0.7, 0.55))
+
+
+func _house(img: Image, at: Vector2, key: String) -> void:
+	_prop(img, at, Vector2(76, 40))
+	doors.append({ "pos": at.round(), "key": StringName(key) })
+
+
+## The door you're standing at, if you're right in front of one.
+func door_at(p: Vector2) -> Dictionary:
+	for d in doors:
+		if absf(p.x - d.pos.x) < 9.0 and p.y - d.pos.y >= -1.0 and p.y - d.pos.y < 9.0:
+			return d
+	return {}
 
 
 func _prop(img: Image, at: Vector2, solid: Vector2) -> Sprite2D:

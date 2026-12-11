@@ -20,6 +20,12 @@ var choice_row: HBoxContainer
 var keep_card: Panel
 var continue_label: Label
 var _open := false
+var _note := false
+var note_panel: Panel
+var note_label: Label
+var note_more: Label
+var prompt: Label
+var _note_tween: Tween
 var _showing_result := false
 var _team_full := false
 var _team_cache: Array[StringName] = []
@@ -101,6 +107,25 @@ func _ready() -> void:
 	continue_label.text = "SPACE ▶"
 	panel.visible = false
 
+	note_panel = _panel(Vector2(90, 282), Vector2(460, 56))
+	note_label = _label(note_panel, Vector2(12, 8), 11)
+	note_label.size = Vector2(436, 36)
+	note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note_more = _label(note_panel, Vector2(300, 40), 9)
+	note_more.size = Vector2(150, 12)
+	note_more.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	note_more.text = "SPACE ▶"
+	note_panel.visible = false
+	prompt = Label.new()
+	prompt.position = Vector2(0, 326)
+	prompt.size = Vector2(640, 14)
+	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt.add_theme_font_size_override("font_size", 10)
+	prompt.add_theme_color_override("font_color", Color("ffe6a0"))
+	prompt.add_theme_color_override("font_outline_color", INK)
+	prompt.add_theme_constant_override("outline_size", 4)
+	add_child(prompt)
+
 
 func show_encounter(data: Dictionary, team_full := false) -> void:
 	_open = true
@@ -156,8 +181,43 @@ func is_open() -> bool:
 	return _open
 
 
+## A line of text about something you looked at, or a door that won't open.
+func show_note(text: String) -> void:
+	_open = true
+	_note = true
+	prompt.text = ""
+	note_label.text = text
+	note_label.visible_ratio = 0.0
+	note_more.visible = false
+	note_panel.visible = true
+	_note_tween = create_tween()
+	_note_tween.tween_property(note_label, "visible_ratio", 1.0, text.length() * 0.022)
+	_note_tween.tween_callback(func(): note_more.visible = true)
+
+
+func set_hint(indoors: bool) -> void:
+	hint.text = "WASD / arrows: walk      SPACE: look at things      Walk out the door to leave" if indoors \
+		else "WASD / arrows: walk      SHIFT: run      Touch a glowing memory to fight it      ↑ at a door: go in"
+
+
+func set_prompt(text: String) -> void:
+	prompt.text = "" if _open else text
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not _open:
+		return
+	if _note:
+		if event.is_action_pressed(&"jump") or event.is_action_pressed(&"ui_accept"):
+			if note_more.visible:
+				_note = false
+				_open = false
+				note_panel.visible = false
+			else:
+				_note_tween.kill()
+				note_label.visible_ratio = 1.0
+				note_more.visible = true
+			get_viewport().set_input_as_handled()
 		return
 	if _showing_result:
 		if (event.is_action_pressed(&"jump") or event.is_action_pressed(&"ui_accept")) and continue_label.visible:

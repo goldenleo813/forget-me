@@ -25,6 +25,8 @@ func _init() -> void:
 		"test_every_move_has_echo_phrases_that_fit_a_bar",
 		"test_a_press_matches_the_nearest_open_note",
 		"test_an_echo_is_graded_on_every_note",
+		"test_every_door_leads_somewhere_or_says_why_not",
+		"test_rooms_fit_their_things",
 	]:
 		call(t)
 	print("%d passed, %d failed" % [passes, failures])
@@ -194,3 +196,36 @@ func test_an_echo_is_graded_on_every_note() -> void:
 	check(Rhythm.combine([P, M, M, M], 0) == M, "mostly missed is a miss")
 	check(Rhythm.combine([P, P, P, P], 3) == G, "mashing costs you")
 	check(Rhythm.combine([], 0) == M, "nothing to echo")
+
+
+func test_every_door_leads_somewhere_or_says_why_not() -> void:
+	for door: StringName in Rooms.DOORS:
+		var d: Variant = Rooms.DOORS[door]
+		if d is StringName:
+			check(Rooms.ROOMS.has(d), "%s opens into a room that exists" % door)
+		else:
+			check(d is String and (d as String).length() > 10, "%s says why it won't open" % door)
+	var open := 0
+	for d in Rooms.DOORS.values():
+		open += 1 if d is StringName else 0
+	check(open >= 3, "at least three rooms to go into")
+
+
+func test_rooms_fit_their_things() -> void:
+	for id: StringName in Rooms.ROOMS:
+		var room: Dictionary = Rooms.ROOMS[id]
+		var size: Vector2i = room.size
+		var lookable := 0
+		for t: Array in room.things:
+			var kind: StringName = t[0]
+			var at: Vector2 = t[1]
+			check(kind in Rooms.KINDS, "%s: %s is a kind of thing we can draw" % [id, kind])
+			check(at.x > 0.0 and at.x < size.x, "%s: %s is inside the walls left to right" % [id, kind])
+			if Rooms.is_wall(kind):
+				check(at.y <= 2.0, "%s: %s hangs on the back wall" % [id, kind])
+			else:
+				check(at.y > 2.0 and at.y <= size.y - 0.8, "%s: %s stands on the floor" % [id, kind])
+			if (t[2] as String) != "":
+				lookable += 1
+		check(lookable >= 3, "%s has at least three things to look at" % id)
+		check(room.name != "", "%s has a name" % id)

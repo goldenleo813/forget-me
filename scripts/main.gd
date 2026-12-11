@@ -17,6 +17,11 @@ var _fog_now := 0.5
 var _fighting := false
 var _meeting_level := 5
 var _title: TitleScreen
+var interiors := {}                  ## room id -> Interior
+var _inside: Interior                ## the room you're in, or null outdoors
+var _from_door: Dictionary
+var _busy := false                   ## going through a door
+var _fade: ColorRect
 
 # Capture mode, for screenshots: -- --capture=<file.png> [--frames=N] [--at=x,y] [--remember=ids]
 #   [--encounter=id] [--autobattle=action,grade] [--report] [--fog=level] [--title]
@@ -31,6 +36,7 @@ static func v3(p: Vector2) -> Vector3:
 
 
 func _ready() -> void:
+	RenderingServer.set_default_clear_color(Color("17121f"))
 	_setup_input()
 	fog.add(&"pier", v3(TownMap.PIER_CENTER), 380.0, 0.45)
 	fog.add(&"shops", v3(TownMap.SHOPS_CENTER), 420.0, 0.9)
@@ -45,6 +51,14 @@ func _ready() -> void:
 	over.follow_viewport_enabled = true
 	add_child(over)
 	town.build(world, over)
+	var slot := 0
+	for key: StringName in Rooms.DOORS:
+		var room: Variant = Rooms.DOORS[key]
+		if room is StringName and not interiors.has(room):
+			var inside := Interior.new(room)
+			inside.build(world, town.props, Vector2(TownMap.W * TownMap.T + 200 + slot * 360, 120))
+			interiors[room] = inside
+			slot += 1
 
 	player = Player.new()
 	player.position = TownMap.START
@@ -82,6 +96,14 @@ func _ready() -> void:
 
 	music = Music.new()
 	add_child(music)
+	var fade_layer := CanvasLayer.new()
+	fade_layer.layer = 12
+	add_child(fade_layer)
+	_fade = ColorRect.new()
+	_fade.size = Vector2(640, 360)
+	_fade.color = Color(0.05, 0.04, 0.08, 0.0)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_layer.add_child(_fade)
 	hud = Hud.new()
 	add_child(hud)
 	hud.chose.connect(_on_chose)
@@ -107,7 +129,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	# The fog you're standing in eases toward the local density, and closes in around you.
-	var target := fog.density_at(v3(player.global_position))
+	var target := 0.0 if _inside else fog.density_at(v3(player.global_position))
 	_fog_now = lerpf(_fog_now, target, 1.0 - exp(-2.0 * delta))
 	var m := fog_rect.material as ShaderMaterial
 	var screen_tl := cam.get_screen_center_position() - Vector2(320, 180)
@@ -116,7 +138,12 @@ func _process(delta: float) -> void:
 	m.set_shader_parameter("focus", player.global_position + Vector2(0, -10) - screen_tl)
 	town.beam.rotation = sin(Time.get_ticks_msec() / 1000.0 * 0.6) * 1.1
 	var south := player.global_position.y > TownMap.GATE_Y
-	hud.set_status(book.team(), fog.level(&"pier" if south else &"shops"), "The Pier" if south else "High Street")
+	hud.set_hint(_inside != null)
+	if _inside:
+		hud.set_status(book.team(), 0.0, _inside.data.name)
+	else:
+		hud.set_status(book.team(), fog.level(&"pier" if south else &"shops"), "The Pier" if south else "High Street")
+	_doors_and_things()
 
 	if meeting == null and not hud.is_open() and not _fighting and _title == null:
 		for c in creatures:
@@ -173,6 +200,114 @@ func _fight(c: MemoryCreature) -> void:
 			player.global_position = TownMap.START
 			cam.reset_smoothing()
 			player.frozen = false
+
+
+# --- doors, rooms, and looking at things -------------------------------------------------
+
+func _can_act() -> bool:
+	return not _busy and not _fighting and _title == null and not hud.is_open() and meeting == null
+
+
+func _doors_and_things() -> void:
+	if _busy or _fighting:
+		return
+	player.frozen = hud.is_open() or _title != null or meeting != null
+	if not _can_act():
+		hud.set_prompt("")
+		return
+	if _inside:
+		if player.global_position.y > _inside.exit_y():
+			_leave()
+			return
+		hud.set_prompt("SPACE  Look" if not _inside.spot_near(player.global_position).is_empty() else "")
+		return
+	var d := town.door_at(player.global_position)
+	if d.is_empty():
+		hud.set_prompt("")
+		return
+	var room: Variant = Rooms.DOORS[d.key]
+	if room is StringName:
+		hud.set_prompt("↑  Go in")
+		if Input.is_action_pressed(&"move_forward"):
+			_enter(interiors[room], d)
+	else:
+		hud.set_prompt("SPACE  Try the door")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed(&"jump") or not _can_act():
+		return
+	if _inside:
+		var spot := _inside.spot_near(player.global_position)
+		if not spot.is_empty():
+			music.play("blip", 0.8)
+			hud.show_note(spot.text)
+			get_viewport().set_input_as_handled()
+		return
+	var d := town.door_at(player.global_position)
+	if d.is_empty():
+		return
+	var room: Variant = Rooms.DOORS[d.key]
+	if room is StringName:
+		_enter(interiors[room], d)
+	else:
+		music.play("door", 1.4)
+		hud.show_note(room)
+	get_viewport().set_input_as_handled()
+
+
+func _enter(room: Interior, door: Dictionary, instant := false) -> void:
+	_busy = true
+	player.frozen = true
+	hud.set_prompt("")
+	music.play("door")
+	if not instant:
+		await _fade_to(1.0)
+	_inside = room
+	_from_door = door
+	player.global_position = room.entry()
+	player.velocity = Vector2.ZERO
+	player.face_toward(player.global_position + Vector2.UP)
+	cam.zoom = Vector2(2, 2)
+	var c := room.center()
+	cam.limit_left = int(c.x - 160)
+	cam.limit_right = int(c.x + 160)
+	cam.limit_top = int(c.y - 90)
+	cam.limit_bottom = int(c.y + 90)
+	cam.reset_smoothing()
+	_fog_now = 0.0
+	music.town.volume_db = -20.0
+	if not instant:
+		await _fade_to(0.0)
+	_busy = false
+
+
+func _leave() -> void:
+	_busy = true
+	player.frozen = true
+	hud.set_prompt("")
+	music.play("door", 0.85)
+	await _fade_to(1.0)
+	_inside = null
+	player.global_position = _from_door.pos + Vector2(0, 8)
+	player.velocity = Vector2.ZERO
+	player.face_toward(player.global_position + Vector2.DOWN)
+	cam.zoom = Vector2.ONE
+	cam.limit_left = 0
+	cam.limit_top = 0
+	cam.limit_right = TownMap.W * TownMap.T
+	cam.limit_bottom = TownMap.H * TownMap.T
+	cam.reset_smoothing()
+	_fog_now = fog.density_at(v3(player.global_position))
+	music.town.volume_db = -10.0
+	await _fade_to(0.0)
+	_busy = false
+
+
+func _fade_to(a: float) -> void:
+	var t := create_tween()
+	t.tween_property(_fade, "color:a", a, 0.25)
+	await t.finished
 
 
 func _on_chose(kept: bool) -> void:
@@ -255,6 +390,18 @@ func _parse_capture_args() -> void:
 		elif a.begins_with("--fog="):
 			var lv := float(a.trim_prefix("--fog="))
 			fog.change(&"pier", lv - fog.level(&"pier"))
+		elif a.begins_with("--hold="):
+			Input.action_press(StringName(a.trim_prefix("--hold=")))
+		elif a.begins_with("--tap="):
+			var tap := a.trim_prefix("--tap=").split("@")      # action@seconds
+			get_tree().create_timer(float(tap[1])).timeout.connect(func():
+				var ev := InputEventAction.new()
+				ev.action = StringName(tap[0])
+				ev.pressed = true
+				Input.parse_input_event(ev))
+		elif a.begins_with("--inside="):
+			var room := StringName(a.trim_prefix("--inside="))
+			_enter.call_deferred(interiors[room], { "pos": TownMap.START, "key": room }, true)
 		elif a.begins_with("--choiceshot="):
 			_choice_shot = a.trim_prefix("--choiceshot=")
 		elif a.begins_with("--echoshot="):
