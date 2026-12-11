@@ -22,6 +22,7 @@ var _inside: Interior                ## the room you're in, or null outdoors
 var _from_door: Dictionary
 var _busy := false                   ## going through a door
 var _fade: ColorRect
+var _ended := false
 
 # Capture mode, for screenshots: -- --capture=<file.png> [--frames=N] [--at=x,y] [--remember=ids]
 #   [--encounter=id] [--autobattle=action,grade] [--report] [--fog=level] [--title]
@@ -138,7 +139,7 @@ func _process(delta: float) -> void:
 	m.set_shader_parameter("focus", player.global_position + Vector2(0, -10) - screen_tl)
 	town.beam.rotation = sin(Time.get_ticks_msec() / 1000.0 * 0.6) * 1.1
 	var south := player.global_position.y > TownMap.GATE_Y
-	hud.set_hint(_inside != null)
+	hud.set_hint(_inside != null, Endings.all_settled(book))
 	if _inside:
 		hud.set_status(book.team(), 0.0, _inside.data.name)
 	else:
@@ -205,11 +206,11 @@ func _fight(c: MemoryCreature) -> void:
 # --- doors, rooms, and looking at things -------------------------------------------------
 
 func _can_act() -> bool:
-	return not _busy and not _fighting and _title == null and not hud.is_open() and meeting == null
+	return not _ended and not _busy and not _fighting and _title == null and not hud.is_open() and meeting == null
 
 
 func _doors_and_things() -> void:
-	if _busy or _fighting:
+	if _busy or _fighting or _ended:
 		return
 	player.frozen = hud.is_open() or _title != null or meeting != null
 	if not _can_act():
@@ -277,9 +278,29 @@ func _enter(room: Interior, door: Dictionary, instant := false) -> void:
 	cam.reset_smoothing()
 	_fog_now = 0.0
 	music.town.volume_db = -20.0
+	if room.id == &"home" and Endings.all_settled(book):
+		_end()
+		return
 	if not instant:
 		await _fade_to(0.0)
 	_busy = false
+
+
+## Every memory is settled and you've come home: how it ends depends on what you kept.
+func _end() -> void:
+	_ended = true
+	player.frozen = true
+	hud.set_prompt("")
+	hud.show_status(false)
+	var kept := 0
+	for id: StringName in Endings.WILD_IDS:
+		kept += 1 if book.fate[id] == MemoryBook.Fate.KEPT else 0
+	var summary := "Remembered %d   ·   Kept %d" % [Endings.WILD_IDS.size() - kept, kept]
+	var which := Endings.pick(book)
+	print("ENDING ", which)
+	var t := create_tween()
+	t.tween_property(music.town, "volume_db", -40.0, 2.0)
+	add_child(EndingScreen.new(which, summary))
 
 
 func _leave() -> void:
@@ -379,6 +400,12 @@ func _parse_capture_args() -> void:
 		elif a.begins_with("--at="):
 			var p := a.trim_prefix("--at=").split(",")
 			player.position = Vector2(float(p[0]), float(p[1]))
+		elif a.begins_with("--keep="):
+			for id in a.trim_prefix("--keep=").split(","):
+				book.keep(StringName(id), fog)
+				for c in creatures:
+					if c.id == StringName(id):
+						c.visible = false
 		elif a.begins_with("--remember="):
 			for id in a.trim_prefix("--remember=").split(","):
 				book.remember(StringName(id), fog)

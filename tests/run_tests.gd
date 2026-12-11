@@ -27,6 +27,8 @@ func _init() -> void:
 		"test_an_echo_is_graded_on_every_note",
 		"test_every_door_leads_somewhere_or_says_why_not",
 		"test_rooms_fit_their_things",
+		"test_the_game_ends_only_when_every_memory_is_settled",
+		"test_what_you_kept_decides_the_ending",
 	]:
 		call(t)
 	print("%d passed, %d failed" % [passes, failures])
@@ -229,3 +231,41 @@ func test_rooms_fit_their_things() -> void:
 				lookable += 1
 		check(lookable >= 3, "%s has at least three things to look at" % id)
 		check(room.name != "", "%s has a name" % id)
+
+
+func _settle(kept: Array) -> MemoryBook:
+	var book := MemoryBook.new()
+	var fog := FogField.new()
+	fog.add(&"pier", Vector3.ZERO, 100.0, 0.5)
+	fog.add(&"shops", Vector3(500, 0, 0), 100.0, 0.5)
+	for id: StringName in Endings.WILD_IDS:
+		if kept.has(id):
+			book.keep(id, fog)
+		else:
+			book.remember(id, fog)
+	return book
+
+
+func test_the_game_ends_only_when_every_memory_is_settled() -> void:
+	var book := MemoryBook.new()
+	check(not Endings.all_settled(book), "a new game isn't over")
+	var fog := FogField.new()
+	for id: StringName in Endings.WILD_IDS.slice(0, 5):
+		book.remember(id, fog)
+	check(not Endings.all_settled(book), "one memory left means not over")
+	book.keep(Endings.WILD_IDS[5], fog)
+	check(Endings.all_settled(book), "all six settled means over")
+	for id: StringName in Endings.WILD_IDS:
+		check(MemoryBook.get_data(id).size() > 0, "%s is a real memory" % id)
+
+
+func test_what_you_kept_decides_the_ending() -> void:
+	check(Endings.pick(_settle([])) == &"home", "remember all: homecoming")
+	check(Endings.pick(_settle([&"kitecat"])) == &"home", "keep one: homecoming")
+	check(Endings.pick(_settle([&"kitecat", &"shellshy"])) == &"between", "keep two: low tide")
+	check(Endings.pick(_settle([&"kitecat", &"shellshy", &"hushmoth"])) == &"fog", "keep three (a full team): fog person")
+	check(MemoryBook.TEAM_MAX - 1 == 3, "a full team is three kept memories plus the paper boat")
+	check(Endings.pick(_settle([&"lanternheart"])) == &"lighthouse", "keep only the lighthouse: hidden ending")
+	check(Endings.pick(_settle([&"lanternheart", &"kitecat"])) == &"between", "lighthouse plus another: low tide")
+	for e: StringName in Endings.ENDINGS:
+		check(Endings.ENDINGS[e].lines.size() >= 4, "%s has its scene" % e)
