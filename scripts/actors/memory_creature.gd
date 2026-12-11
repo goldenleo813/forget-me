@@ -32,7 +32,7 @@ func setup(memory_id: StringName, at: Vector2) -> void:
 	add_child(shadow)
 	sprite = Sprite2D.new()
 	sprite.texture = CreatureArt.texture(id, SIZE)
-	sprite.offset = Vector2(0, -SIZE / 2.0)
+	sprite.offset = Vector2(0, -sprite.texture.get_height() / 2.0 + 1)
 	add_child(sprite)
 	glow = Sprite2D.new()
 	var col: Color = MemoryBook.TYPES[data.type]
