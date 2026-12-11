@@ -44,7 +44,7 @@ void fragment() {
 	float rx = p.x + p.y * 0.3;
 	float lane = floor(rx / 4.0);
 	float speed = 260.0 + hash(vec2(lane, 1.0)) * 140.0;
-	float y = mod(p.y + TIME * speed + hash(vec2(lane, 2.0)) * 500.0, 110.0 + hash(vec2(lane, 4.0)) * 80.0);
+	float y = mod(p.y - TIME * speed + hash(vec2(lane, 2.0)) * 500.0, 110.0 + hash(vec2(lane, 4.0)) * 80.0);
 	if (hash(vec2(lane, 3.0)) > 0.45 && y < 7.0 && mod(rx, 4.0) < 1.0) c = mix(c, vec3(0.78, 0.82, 0.9), 0.4);
 	COLOR = vec4(c, 1.0);
 }
