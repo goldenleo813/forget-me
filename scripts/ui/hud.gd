@@ -229,8 +229,8 @@ func set_hint(indoors: bool, goal := "") -> void:
 		hint.add_theme_color_override("font_color", Color("ffe6a0"))
 		return
 	hint.add_theme_color_override("font_color", Color(0.95, 0.95, 0.92, 0.85))
-	hint.text = "WASD / arrows: walk      SPACE: look at things      Walk out the door to leave" if indoors \
-		else "WASD / arrows: walk      SHIFT: run      Touch a glowing memory to fight it      ↑ at a door: go in"
+	hint.text = "WASD: walk    SPACE: look and talk    Walk out the door to leave    TAB: album" if indoors \
+		else "WASD: walk    SHIFT: run    Touch a glowing memory to fight it    ↑ at a door: go in    TAB: album"
 
 
 func set_prompt(text: String) -> void:

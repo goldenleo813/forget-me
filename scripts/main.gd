@@ -24,6 +24,9 @@ var _busy := false                   ## going through a door
 var _fade: ColorRect
 var _ended := false
 var residents: Array[Resident] = []
+var _album: AlbumScreen
+var _saving := false                 ## only in a real game, never in capture runs
+var _save_t := 20.0
 var _mum_t := 35.0
 var _mum_i := 0
 
@@ -127,11 +130,16 @@ func _ready() -> void:
 	_parse_capture_args()
 	music.play_town()
 	if OS.get_cmdline_user_args().is_empty() or OS.get_cmdline_user_args().has("--title"):
-		_title = TitleScreen.new()
+		_saving = OS.get_cmdline_user_args().is_empty() or OS.get_cmdline_user_args().has("--savetest")
+		_title = TitleScreen.new(_saving and SaveGame.exists())
 		add_child(_title)
 		hud.show_status(false)
 		player.frozen = true
-		_title.started.connect(func():
+		_title.started.connect(func(resume: bool):
+			if resume:
+				_load()
+			elif _saving:
+				SaveGame.erase()
 			_title = null
 			hud.show_status(true)
 			player.frozen = false)
@@ -151,6 +159,10 @@ func _process(delta: float) -> void:
 	hud.set_hint(_inside != null, Story.goal(book))
 	_shadow_check()
 	_mum(delta)
+	if _saving and not _inside and _can_act():
+		_save_t -= delta
+		if _save_t <= 0.0:
+			_save()
 	if _inside:
 		hud.set_status(book.team(), 0.0, _inside.data.name)
 	else:
@@ -219,13 +231,13 @@ func _fight(c: MemoryCreature) -> void:
 # --- doors, rooms, and looking at things -------------------------------------------------
 
 func _can_act() -> bool:
-	return not _ended and not _busy and not _fighting and _title == null and not hud.is_open() and meeting == null
+	return _album == null and not _ended and not _busy and not _fighting and _title == null and not hud.is_open() and meeting == null
 
 
 func _doors_and_things() -> void:
 	if _busy or _fighting or _ended:
 		return
-	player.frozen = hud.is_open() or _title != null or meeting != null
+	player.frozen = hud.is_open() or _title != null or meeting != null or _album != null
 	if not _can_act():
 		hud.set_prompt("")
 		return
@@ -255,6 +267,10 @@ func _doors_and_things() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"album") and _can_act():
+		_open_album()
+		get_viewport().set_input_as_handled()
+		return
 	if not event.is_action_pressed(&"jump") or not _can_act():
 		return
 	var who := _resident_near()
@@ -321,6 +337,8 @@ func _end() -> void:
 	var kept := Endings.kept_ids(book).size()
 	var summary := "Remembered %d   ·   Kept %d" % [MemoryBook.wild_ids().size() - kept, kept]
 	var which := Endings.pick(book)
+	if _saving:
+		SaveGame.erase()
 	print("ENDING ", which)
 	var t := create_tween()
 	t.tween_property(music.town, "volume_db", -40.0, 2.0)
@@ -345,6 +363,7 @@ func _leave() -> void:
 	cam.reset_smoothing()
 	_fog_now = fog.density_at(v3(player.global_position))
 	music.town.volume_db = -10.0
+	_save()
 	await _fade_to(0.0)
 	_busy = false
 
@@ -353,6 +372,44 @@ func _fade_to(a: float) -> void:
 	var t := create_tween()
 	t.tween_property(_fade, "color:a", a, 0.25)
 	await t.finished
+
+
+func _save() -> void:
+	_save_t = 20.0
+	if not _saving or _ended:
+		return
+	var at: Vector2 = player.global_position if not _inside else _from_door.pos + Vector2(0, 8)
+	SaveGame.write(book, fog, at)
+
+
+func _load() -> void:
+	var data := SaveGame.read()
+	if data.is_empty():
+		return
+	player.global_position = SaveGame.apply(data, book, fog)
+	for c in creatures:
+		if book.fate[c.id] != MemoryBook.Fate.WILD:
+			c.visible = false
+	_refresh_gate(false)
+	_refresh_residents()
+	cam.reset_smoothing()
+	_fog_now = fog.density_at(v3(player.global_position))
+
+
+func _open_album() -> void:
+	music.play("blip", 1.0)
+	hud.set_prompt("")
+	_album = AlbumScreen.new(book, fog)
+	add_child(_album)
+	_album.released.connect(func(id: StringName):
+		music.play("remember")
+		_save()
+		_refresh_gate(true)
+		_refresh_residents()
+		for c in creatures:
+			if c.id == id:
+				c.visible = false)
+	_album.closed.connect(func(): _album = null)
 
 
 # --- people, the Shadow, and Mum's voice -------------------------------------------------
@@ -417,6 +474,7 @@ func _on_chose(kept: bool) -> void:
 		music.play("remember")
 	hud.show_result(meeting.data, kept)
 	_refresh_residents()
+	_save()
 	var c := meeting
 	var t := create_tween().set_parallel()
 	if kept:
@@ -446,6 +504,7 @@ func _setup_input() -> void:
 	_bind(&"run", [KEY_SHIFT], [], JOY_BUTTON_X)
 	_bind(&"keep", [KEY_K], [], JOY_BUTTON_LEFT_SHOULDER)
 	_bind(&"remember", [KEY_R], [], JOY_BUTTON_RIGHT_SHOULDER)
+	_bind(&"album", [KEY_TAB, KEY_Q], [], JOY_BUTTON_Y)
 
 
 func _bind(action: StringName, keys: Array, axis: Array, button := -1) -> void:
@@ -501,7 +560,13 @@ func _parse_capture_args() -> void:
 				var ev := InputEventAction.new()
 				ev.action = StringName(tap[0])
 				ev.pressed = true
-				Input.parse_input_event(ev))
+				Input.parse_input_event(ev)
+				var up := InputEventAction.new()
+				up.action = ev.action
+				up.pressed = false
+				get_tree().create_timer(0.05).timeout.connect(func(): Input.parse_input_event(up)))
+		elif a == "--album":
+			_open_album.call_deferred()
 		elif a.begins_with("--inside="):
 			var room := StringName(a.trim_prefix("--inside="))
 			_enter.call_deferred(interiors[room], { "pos": TownMap.START, "key": room }, true)

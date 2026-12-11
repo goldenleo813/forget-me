@@ -31,6 +31,7 @@ func _init() -> void:
 		"test_what_you_kept_decides_the_ending",
 		"test_letting_go_of_a_kept_memory_remembers_it",
 		"test_remembering_makes_your_team_stronger",
+		"test_a_save_brings_everything_back",
 	]:
 		call(t)
 	print("%d passed, %d failed" % [passes, failures])
@@ -300,3 +301,21 @@ func test_remembering_makes_your_team_stronger() -> void:
 	book.keep(&"slamjaw", fog, 6)
 	check(book.level_of(&"slamjaw") == 8, "kept memories grow too")
 	check(book.top_level() == 8, "the strongest on the team")
+
+
+func test_a_save_brings_everything_back() -> void:
+	var book := MemoryBook.new()
+	var fog := town()
+	book.keep(&"kitecat", fog, 7)
+	book.remember(&"drizzlet", fog)
+	var data := SaveGame.to_dict(book, fog, Vector2(120, 340))
+	data = JSON.parse_string(JSON.stringify(data))      # as it would come back from the file
+	var book2 := MemoryBook.new()
+	var fog2 := town()
+	var pos := SaveGame.apply(data, book2, fog2)
+	check(book2.fate[&"kitecat"] == MemoryBook.Fate.KEPT, "kept stays kept")
+	check(book2.fate[&"drizzlet"] == MemoryBook.Fate.REMEMBERED, "remembered stays remembered")
+	check(book2.fate[&"slamjaw"] == MemoryBook.Fate.WILD, "wild stays wild")
+	check(book2.level_of(&"kitecat") == book.level_of(&"kitecat"), "levels come back")
+	check(is_equal_approx(fog2.level(&"pier"), fog.level(&"pier")), "the fog comes back")
+	check(pos.is_equal_approx(Vector2(120, 340)), "and so do you")
