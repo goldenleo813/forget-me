@@ -22,6 +22,9 @@ func _init() -> void:
 		"test_rhythm_grades",
 		"test_a_fight_takes_a_few_hits",
 		"test_every_memory_has_stats_and_real_moves",
+		"test_every_move_has_echo_phrases_that_fit_a_bar",
+		"test_a_press_matches_the_nearest_open_note",
+		"test_an_echo_is_graded_on_every_note",
 	]:
 		call(t)
 	print("%d passed, %d failed" % [passes, failures])
@@ -158,3 +161,36 @@ func test_every_memory_has_stats_and_real_moves() -> void:
 		check(m.stats.size() == 4, "%s has 4 stats" % m.id)
 		for mv: StringName in m.moves:
 			check(Battle.MOVES.has(mv), "%s knows a real move %s" % [m.id, mv])
+
+
+func test_every_move_has_echo_phrases_that_fit_a_bar() -> void:
+	for move: StringName in Battle.MOVES:
+		check(Rhythm.PHRASES.has(move), "%s has echo phrases" % move)
+		for ph: Array in Rhythm.PHRASES.get(move, []):
+			check(ph.size() >= 3, "%s phrase has at least 3 notes" % move)
+			var ok := true
+			for i in ph.size():
+				ok = ok and ph[i] >= 0.0 and ph[i] < Rhythm.BAR_BEATS
+				if i > 0:
+					ok = ok and ph[i] - ph[i - 1] >= 0.5
+			check(ok, "%s phrase %s fits a bar with room between notes" % [move, ph])
+	check(Rhythm.phrase(&"fold", 4) == Rhythm.phrase(&"fold", 1), "picks wrap around")
+
+
+func test_a_press_matches_the_nearest_open_note() -> void:
+	var notes := [1.0, 1.25, 2.0]
+	check(Rhythm.match_press(notes, [-1, -1, -1], 1.02) == 0, "press near the first note")
+	check(Rhythm.match_press(notes, [0, -1, -1], 1.1) == 1, "a judged note is skipped")
+	check(Rhythm.match_press(notes, [-1, -1, -1], 1.6) == -1, "a press between notes is a stray")
+
+
+func test_an_echo_is_graded_on_every_note() -> void:
+	var P := Rhythm.Grade.PERFECT
+	var G := Rhythm.Grade.GOOD
+	var M := Rhythm.Grade.MISS
+	check(Rhythm.combine([P, P, P, P], 0) == P, "all perfect")
+	check(Rhythm.combine([P, P, P, G], 0) == P, "one good still perfect")
+	check(Rhythm.combine([P, G, G, M], 0) == G, "mixed is good")
+	check(Rhythm.combine([P, M, M, M], 0) == M, "mostly missed is a miss")
+	check(Rhythm.combine([P, P, P, P], 3) == G, "mashing costs you")
+	check(Rhythm.combine([], 0) == M, "nothing to echo")

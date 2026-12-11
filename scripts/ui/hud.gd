@@ -68,7 +68,7 @@ func _ready() -> void:
 	hint.add_theme_color_override("font_color", Color(0.95, 0.95, 0.92, 0.85))
 	hint.add_theme_color_override("font_outline_color", INK)
 	hint.add_theme_constant_override("outline_size", 4)
-	hint.text = "WASD / arrows: walk      SHIFT: run      Walk into a memory to face it"
+	hint.text = "WASD / arrows: walk      SHIFT: run      Touch a glowing memory to fight it"
 	add_child(hint)
 
 	panel = _panel(Vector2(80, 214), Vector2(480, 128))

@@ -29,3 +29,57 @@ static func attack_mult(g: Grade) -> float:
 
 static func defend_mult(g: Grade) -> float:
 	return [0.5, 0.75, 1.0][g]
+
+
+# --- echo phrases ---------------------------------------------------------------
+# Every move is a short phrase, one bar long. The attacker plays it; then you echo it back, note for note.
+# Each move has a few versions, picked at random, so you can't just learn one.
+
+const BAR_BEATS := 4.0
+
+## Beat offsets inside the bar. The gaps are at least half a beat, so two notes never fight over one press.
+const PHRASES := {
+	&"nudge": [[0.0, 1.0, 2.0], [0.0, 1.0, 3.0], [0.0, 2.0, 3.0]],
+	&"fold": [[0.0, 1.0, 1.5, 2.0], [0.0, 0.5, 1.0, 3.0], [0.0, 1.0, 2.0, 2.5]],
+	&"kite_dive": [[0.0, 0.5, 1.0, 2.0, 3.0], [0.0, 1.0, 1.5, 2.0, 3.0], [0.0, 0.5, 2.0, 2.5, 3.0]],
+	&"downpour": [[0.0, 0.75, 1.5, 2.25, 3.0], [0.0, 0.5, 1.5, 2.0, 3.0], [0.0, 0.75, 1.5, 3.0]],
+	&"slam": [[0.0, 2.0, 2.5, 3.0], [0.0, 0.5, 2.0, 3.0], [0.0, 1.5, 3.0]],
+	&"hush": [[0.5, 1.5, 2.5, 3.0], [0.5, 1.0, 2.5, 3.5], [1.0, 1.5, 3.0, 3.5]],
+	&"blush": [[0.0, 1.0, 1.5, 3.0], [0.0, 0.5, 1.5, 3.0], [0.0, 1.5, 2.0, 3.0]],
+	&"beacon": [[0.0, 1.5, 3.0], [0.0, 2.0, 2.5], [0.0, 1.0, 2.5, 3.0]],
+}
+
+
+static func phrase(move: StringName, pick: int) -> Array:
+	var options: Array = PHRASES[move]
+	return options[posmod(pick, options.size())]
+
+
+## Which note a press at `t` (seconds) belongs to: the nearest one not yet judged, within the GOOD window.
+## Returns -1 if it belongs to none (a stray press).
+static func match_press(note_times: Array, judged: Array, t: float) -> int:
+	var best := -1
+	var best_d := GOOD_WINDOW
+	for i in note_times.size():
+		if judged[i] >= 0:
+			continue
+		var d := absf(t - float(note_times[i]))
+		if d <= best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## The whole echo's grade, from each note's grade. Stray presses cost a point each.
+static func combine(grades: Array, strays: int) -> Grade:
+	if grades.is_empty():
+		return Grade.MISS
+	var pts := 0.0
+	for g: int in grades:
+		pts += [2.0, 1.0, 0.0][g]
+	var ratio := (pts - strays) / (2.0 * grades.size())
+	if ratio >= 0.85:
+		return Grade.PERFECT
+	if ratio >= 0.5:
+		return Grade.GOOD
+	return Grade.MISS

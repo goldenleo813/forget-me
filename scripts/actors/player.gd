@@ -9,9 +9,6 @@ const ACCEL := 900.0
 var frozen := false
 var sprite: AnimatedSprite2D
 var facing := "down"
-var _step_t := 0.0
-var _steps: Array[AudioStreamWAV] = []
-var _sfx: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -27,14 +24,9 @@ func _ready() -> void:
 	add_child(shadow)
 	sprite = AnimatedSprite2D.new()
 	sprite.sprite_frames = PlayerArt.frames()
-	sprite.offset = Vector2(0, -10)
+	sprite.offset = Vector2(0, -11)
 	sprite.play(&"idle_down")
 	add_child(sprite)
-	_sfx = AudioStreamPlayer.new()
-	_sfx.volume_db = -14.0
-	add_child(_sfx)
-	for f in [420.0, 380.0]:
-		_steps.append(Synth.tone(f, 0.05, 60.0, 0.5, 0.85))
 
 
 func _physics_process(delta: float) -> void:
@@ -53,15 +45,8 @@ func _physics_process(delta: float) -> void:
 			facing = "down" if input.y > 0 else "up"
 		sprite.play(StringName("walk_" + facing))
 		sprite.speed_scale = 1.6 if running else 1.0
-		_step_t -= delta
-		if _step_t <= 0.0:
-			_step_t = 0.18 if running else 0.28
-			_sfx.stream = _steps[randi() % 2]
-			_sfx.pitch_scale = randf_range(0.9, 1.1)
-			_sfx.play()
 	else:
 		sprite.play(StringName("idle_" + facing))
-		_step_t = 0.0
 
 
 func face_toward(p: Vector2) -> void:

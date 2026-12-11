@@ -14,7 +14,7 @@ func _init() -> void:
 	for anim in [&"walk_down", &"walk_up", &"walk_side"]:
 		for f in 3:
 			var img := sf.get_frame_texture(anim, f).get_image()
-			sheet.blit_rect(img, Rect2i(0, 0, 16, 20), Vector2i(x, 100))
+			sheet.blit_rect(img, Rect2i(0, 0, 16, 22), Vector2i(x, 98))
 			x += 18
 	sheet.resize(sheet.get_width() * 3, sheet.get_height() * 3, Image.INTERPOLATE_NEAREST)
 	sheet.save_png(OS.get_cmdline_user_args()[0])

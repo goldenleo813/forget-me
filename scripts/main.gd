@@ -94,7 +94,7 @@ func _ready() -> void:
 	fog.changed.connect(func(_d, _l): _refresh_gate(true))
 	_parse_capture_args()
 	music.play_town()
-	if _capture_path == "" and not _report or OS.get_cmdline_user_args().has("--title"):
+	if OS.get_cmdline_user_args().is_empty() or OS.get_cmdline_user_args().has("--title"):
 		_title = TitleScreen.new()
 		add_child(_title)
 		hud.show_status(false)
@@ -257,6 +257,8 @@ func _parse_capture_args() -> void:
 			fog.change(&"pier", lv - fog.level(&"pier"))
 		elif a.begins_with("--choiceshot="):
 			_choice_shot = a.trim_prefix("--choiceshot=")
+		elif a.begins_with("--echoshot="):
+			battle.echo_shot = a.trim_prefix("--echoshot=")
 		elif a.begins_with("--hitshot="):
 			battle.hit_shot = a.trim_prefix("--hitshot=")
 		elif a.begins_with("--autobattle="):
