@@ -19,6 +19,14 @@ func setup(resident_id: StringName, at: Vector2) -> void:
 	sprite.offset = Vector2(0, -14)
 	add_child(sprite)
 	_t = randf() * 5.0
+	var body := StaticBody2D.new()                     # faint, but you still can't walk through them
+	var cs := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(10, 5)
+	cs.shape = rect
+	cs.position = Vector2(0, -2)
+	body.add_child(cs)
+	add_child(body)
 
 
 ## Faces come back when you remember the memory they belong to.

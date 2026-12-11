@@ -21,7 +21,7 @@ const TYPES := {
 
 const STARTER := &"paperboat"
 const SHADOW := &"undertow"
-const STARTER_LEVEL := 5
+const STARTER_LEVEL := 6
 const TEAM_MAX := 4
 
 ## stats: base hp, attack, defence, speed.

@@ -28,6 +28,8 @@ var prompt: Label
 var _note_tween: Tween
 var _queue: Array = []
 var whisper_label: Label
+var room_label: Label
+var _indoors := false
 var _showing_result := false
 var _team_full := false
 var _team_cache: Array[StringName] = []
@@ -138,6 +140,16 @@ func _ready() -> void:
 	whisper_label.add_theme_constant_override("outline_size", 5)
 	whisper_label.modulate.a = 0.0
 	add_child(whisper_label)
+	room_label = Label.new()
+	room_label.position = Vector2(0, 14)
+	room_label.size = Vector2(640, 24)
+	room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	room_label.add_theme_font_size_override("font_size", 15)
+	room_label.add_theme_color_override("font_color", CREAM)
+	room_label.add_theme_color_override("font_outline_color", INK)
+	room_label.add_theme_constant_override("outline_size", 6)
+	room_label.modulate.a = 0.0
+	add_child(room_label)
 
 
 func show_encounter(data: Dictionary, team_full := false) -> void:
@@ -267,8 +279,22 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func show_status(on: bool) -> void:
-	status.visible = on
+	status.visible = on and not _indoors
 	hint.visible = on
+
+
+## Indoors there's no fog to measure, so the status box steps aside and the room's name shows briefly.
+func set_indoors(room_name: String) -> void:
+	_indoors = room_name != ""
+	status.visible = hint.visible and not _indoors
+	if not _indoors:
+		return
+	room_label.text = room_name
+	var t := room_label.create_tween()
+	room_label.modulate.a = 0.0
+	t.tween_property(room_label, "modulate:a", 1.0, 0.5)
+	t.tween_interval(1.6)
+	t.tween_property(room_label, "modulate:a", 0.0, 0.8)
 
 
 func set_status(team: Array[StringName], fog: float, district: String) -> void:

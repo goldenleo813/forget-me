@@ -90,7 +90,7 @@ func _ready() -> void:
 			c.visible = false
 			c.scale = Vector2(1.6, 1.6)
 	_add_resident(&"jun", TownMap.JUN_AT)
-	_add_resident(&"okada", interiors[&"toyshop"].origin + Vector2(5.6, 3.9) * TownMap.T)
+	_add_resident(&"okada", interiors[&"toyshop"].origin + Vector2(3.2, 5.6) * TownMap.T)
 	_add_resident(&"reyes", interiors[&"classroom"].origin + Vector2(10.2, 3.4) * TownMap.T)
 
 	var fog_layer := CanvasLayer.new()
@@ -307,6 +307,7 @@ func _enter(room: Interior, door: Dictionary, instant := false) -> void:
 	if not instant:
 		await _fade_to(1.0)
 	_inside = room
+	hud.set_indoors(room.data.name)
 	_from_door = door
 	player.global_position = room.entry()
 	player.velocity = Vector2.ZERO
@@ -352,6 +353,7 @@ func _leave() -> void:
 	music.play("door", 0.85)
 	await _fade_to(1.0)
 	_inside = null
+	hud.set_indoors("")
 	player.global_position = _from_door.pos + Vector2(0, 8)
 	player.velocity = Vector2.ZERO
 	player.face_toward(player.global_position + Vector2.DOWN)
@@ -432,7 +434,7 @@ func _refresh_residents() -> void:
 
 func _resident_near() -> Resident:
 	for r in residents:
-		if r.global_position.distance_to(player.global_position) < 20.0:
+		if r.global_position.distance_to(player.global_position) < 30.0:
 			return r
 	return null
 

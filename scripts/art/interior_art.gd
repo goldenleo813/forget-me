@@ -98,6 +98,8 @@ static func thing(kind: StringName, seed_n := 0) -> Image:
 		&"coatchair": return _coatchair()
 		&"schooldesk": return _schooldesk()
 		&"lens": return _lens()
+		&"teacherdesk": return _teacherdesk()
+		&"logdesk": return _logdesk()
 	return Image.create(8, 8, false, Image.FORMAT_RGBA8)
 
 
@@ -108,7 +110,7 @@ static func footprint(kind: StringName, img: Image) -> Vector2:
 	var w := img.get_width() - 4
 	match kind:
 		&"bed": return Vector2(w, img.get_height() - 8)
-		&"counter", &"desk", &"bookshelf": return Vector2(w, 10)
+		&"counter", &"desk", &"bookshelf", &"teacherdesk", &"logdesk": return Vector2(w, 10)
 		&"chair", &"stool", &"lamp", &"monitor", &"lilies", &"coatchair": return Vector2(w, 4)
 		&"sickbed": return Vector2(w, img.get_height() - 10)
 		&"schooldesk": return Vector2(w, 8)
@@ -506,4 +508,40 @@ static func _lens() -> Image:
 			if c.a > 0.5:
 				glass.set_pixel(x, y, c.darkened(0.12))                 # the ridges of the lens
 	img.blend_rect(glass, Rect2i(0, 0, 28, 28), Vector2i(4, 0))
+	return _done(img)
+
+
+## The teacher's desk: a stack of reports, an apple, a cup of chalk.
+static func _teacherdesk() -> Image:
+	var img := _new(36, 24)
+	_box(img, Rect2i(1, 4, 34, 12), DARK_WOOD.lightened(0.1))
+	img.fill_rect(Rect2i(2, 16, 3, 7), DARK_WOOD)
+	img.fill_rect(Rect2i(31, 16, 3, 7), DARK_WOOD)
+	for i in 4:
+		img.fill_rect(Rect2i(6, 9 - i * 2, 11, 2), PAPER.darkened(0.04 * (i % 2)))   # the reports
+	img.fill_rect(Rect2i(6, 3, 11, 1), Color("c95a55"))
+	img.fill_rect(Rect2i(21, 6, 4, 4), Color("d9483e"))                              # an apple
+	img.set_pixel(22, 6, Color("f08a7a"))
+	img.set_pixel(23, 5, Color("6f9a62"))
+	_box(img, Rect2i(28, 5, 4, 6), Color("8a9aa8"))                                  # chalk in a cup
+	img.set_pixel(29, 4, Color("fdfbf0"))
+	img.set_pixel(30, 3, Color("fdfbf0"))
+	return _done(img)
+
+
+## The keeper's desk: the log, open, and an oil lamp burned down low.
+static func _logdesk() -> Image:
+	var img := _new(32, 26)
+	_box(img, Rect2i(1, 6, 30, 12), WOOD.darkened(0.15))
+	img.fill_rect(Rect2i(2, 18, 3, 7), DARK_WOOD)
+	img.fill_rect(Rect2i(27, 18, 3, 7), DARK_WOOD)
+	img.fill_rect(Rect2i(5, 8, 16, 8), PAPER)                                        # the log, open
+	img.fill_rect(Rect2i(12, 8, 2, 8), PAPER.darkened(0.15))
+	for y in range(10, 15, 2):
+		img.fill_rect(Rect2i(6, y, 5, 1), Color("8a8270"))
+		img.fill_rect(Rect2i(15, y, 5, 1), Color("8a8270"))
+	img.fill_rect(Rect2i(15, 14, 5, 1), Color("c9443a"))                             # the last line, in red
+	_box(img, Rect2i(24, 6, 5, 6), Color("b8904a"))                                  # an oil lamp
+	img.fill_rect(Rect2i(25, 2, 3, 4), Color("ffe9a8"))
+	img.set_pixel(26, 1, Color("fff7d6"))
 	return _done(img)

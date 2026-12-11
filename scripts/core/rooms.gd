@@ -14,7 +14,7 @@ const KINDS := [
 	&"window", &"photo", &"clock", &"calendar", &"kites", &"shelf", &"board",
 	&"rug", &"bowl", &"boot",
 	&"bed", &"desk", &"chair", &"bookshelf", &"table", &"plant", &"lamp", &"armchair", &"radio",
-	&"counter", &"umbrellas", &"stool", &"sickbed", &"monitor", &"lilies", &"coatchair", &"schooldesk", &"lens",
+	&"counter", &"umbrellas", &"stool", &"sickbed", &"monitor", &"lilies", &"coatchair", &"schooldesk", &"lens", &"teacherdesk", &"logdesk",
 ]
 
 const ROOMS := {
@@ -56,7 +56,7 @@ const ROOMS := {
 			[&"shelf", Vector2(3.0, 1.7), "Spinning tops, tin cars, a doll with no face."],
 			[&"kites", Vector2(7.0, 1.5), "Kites hang from the ceiling. One string has been cut."],
 			[&"shelf", Vector2(11.0, 1.7), "A jar of marbles. You know, somehow, that the blue one is lucky."],
-			[&"counter", Vector2(7.0, 5.0), "Nobody behind the counter. A bell, and a sign: RING FOR SERVICE. You don't."],
+			[&"counter", Vector2(7.0, 5.0), "A bell on the counter, and a sign: RING FOR SERVICE. Somebody has written underneath: NO NEED."],
 			[&"stool", Vector2(9.5, 3.6), ""],
 			[&"plant", Vector2(1.0, 8.1), ""],
 			[&"plant", Vector2(12.9, 8.1), ""],
@@ -93,7 +93,7 @@ const ROOMS := {
 			[&"board", Vector2(7.0, 1.6), "@class_board"],
 			[&"clock", Vector2(11.0, 1.4), "Three minutes to the bell. It's been three minutes to the bell for a long time."],
 			[&"photo", Vector2(12.6, 1.5), "The class photo. Two faces are missing: yours, and the one next to yours."],
-			[&"desk", Vector2(7.0, 3.4), "A pile of reports. On top: WREN. DAYDREAMS. ALWAYS LOOKING AT THE SEA."],
+			[&"teacherdesk", Vector2(7.0, 3.4), "A pile of reports. On top: WREN. DAYDREAMS. ALWAYS LOOKING AT THE SEA."],
 			[&"schooldesk", Vector2(3.5, 5.0), "Your desk. Someone carved W + J into the lid."],
 			[&"schooldesk", Vector2(5.8, 5.0), "Jun's desk. Inside, a paper boat, folded only halfway."],
 			[&"schooldesk", Vector2(8.2, 5.0), ""],
@@ -110,7 +110,7 @@ const ROOMS := {
 			[&"window", Vector2(2.2, 1.6), "The rocks below. The waves never stop here, not even in a dream."],
 			[&"window", Vector2(7.8, 1.6), "@light_window"],
 			[&"lens", Vector2(5.0, 4.9), "The great lamp turns and turns. It has never once stopped looking for someone."],
-			[&"desk", Vector2(2.4, 3.4), "The keeper's log. Last entry: 4:12. CHILD ON THE ROCKS. BOAT SENT. The pen went through the paper."],
+			[&"logdesk", Vector2(2.4, 3.4), "The keeper's log. Last entry: 4:12. CHILD ON THE ROCKS. BOAT SENT. The pen went through the paper."],
 			[&"chair", Vector2(2.4, 4.3), ""],
 			[&"boot", Vector2(7.6, 6.4), "@light_boot"],
 		],
